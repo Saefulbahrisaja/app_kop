@@ -92,6 +92,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:BENDAHARA')->group(function () {
         Route::get('/bendahara/laporan/simpanan-anggota', [LaporanAnggotaController::class, 'data']);
         Route::get('/bendahara/laporan/simpanan-anggota/pdf', [LaporanAnggotaController::class, 'pdf']);
+        // Short aliases for the Android bendahara client.
+        Route::get('/bendahara/laporan/anggota', [LaporanAnggotaController::class, 'data']);
+        Route::get('/bendahara/laporan/anggota/pdf', [LaporanAnggotaController::class, 'pdf']);
         // ===== VERIFIKASI CICILAN =====
         Route::prefix('payments')->group(function () {
             Route::get('/list',              [CicilanController::class, 'listPayments']);
