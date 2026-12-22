@@ -10,6 +10,7 @@ use App\Models\ModelCicilan;
 use Carbon\Carbon;
 use App\Services\KasKoperasiService;
 use App\Services\StatusSaldoService;
+use App\Services\ShuService;
 
 class BendaharaController extends Controller
 {
@@ -22,33 +23,26 @@ class BendaharaController extends Controller
         KasKoperasiService $kas,
         PiutangService $piutang,
         SimpananService $simpanan,
-        StatusSaldoService $statusSaldoService
+        StatusSaldoService $statusSaldoService,
+        ShuService $shuService
     ) {
 
         $kasData = $kas->kasSummary();
-
         $kasAkuntansi = $kas->kasSummaryAkuntansi();
-
         $piutangData = $piutang->summary();
-
         $simpananData = $simpanan->summary();
-
         $statusSaldo = $statusSaldoService->hitung(
-
             $kasAkuntansi['saldo_bersih'],
-
             $piutangData['sisa_piutang']
 
         );
+        $shuData = $shuService->ringkasan();
 
         return response()->json([
 
             "simpanan" => [
-
                 "pokok"    => (float)($simpananData["pokok"] ?? 0),
-
                 "wajib"    => (float)($simpananData["wajib"] ?? 0),
-
                 "manasuka" => (float)($simpananData["manasuka"] ?? 0),
 
             ],
@@ -56,25 +50,17 @@ class BendaharaController extends Controller
             "kas" => [
 
                 "saldo"       => $kasData["saldo"],
-
                 "inflow"      => $kasData["inflow"],
-
                 "outflow"     => $kasData["outflow"],
-
                 "pinjaman"    => $kasData["pinjaman"],
-
                 "pengeluaran" => $kasData["expense"],
-
                 "penarikan"   => $kasData["withdrawal"],
 
             ],
 
             "piutang" => [
-
                 "total_pinjaman" => (float)$piutangData["total_pinjaman"],
-
                 "terbayar"       => (float)$piutangData["total_terbayar"],
-
                 "sisa"           => (float)$piutangData["sisa_piutang"],
 
             ],
@@ -82,17 +68,17 @@ class BendaharaController extends Controller
             "kas_akuntansi" => [
 
                 "saldo_kas"      => $kasAkuntansi["saldo_kas"],
-
                 "pendapatan_shu" => $kasAkuntansi["pendapatan_shu"],
                 "pendapatan_shu_anggota" => $kasAkuntansi["pendapatan_shu_anggota"],
-
                 "pengeluaran"    => $kasAkuntansi["pengeluaran"],
-
                 "penarikan"      => $kasAkuntansi["withdrawal"],
-
-                "saldo_bersih"   => $kasAkuntansi["saldo_bersih"]
+                "saldo_bersih"   => $kasAkuntansi["saldo_bersih"],
+                "sisa_shu"       => $shuData["sisa_shu"]
 
             ],
+
+            "shu" => $shuData,
+            "sisa_shu" => $shuData["sisa_shu"],
 
             "status_saldo" => $statusSaldo
 

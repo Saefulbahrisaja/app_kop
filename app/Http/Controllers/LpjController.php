@@ -25,6 +25,7 @@ class LpjController extends Controller
             'pendapatan' => $pendapatan,
             'biaya'      => $biaya,
             'surplus_usaha' => $nilaiSHU,
+            'sisa_shu'   => $nilaiSHU,
             // Legacy key retained for existing mobile API clients.
             'shu'        => $nilaiSHU,
         ]);
