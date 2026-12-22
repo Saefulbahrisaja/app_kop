@@ -9,28 +9,31 @@ return new class extends Migration
     public function up(): void
     {
         $duplicates = DB::table('simpanan')
-            ->select('user_id', 'type', 'period')
+            ->select('user_id', 'period')
+            ->where('type', 'wajib')
             ->whereNotNull('period')
-            ->groupBy('user_id', 'type', 'period')
+            ->groupBy('user_id', 'period')
             ->havingRaw('COUNT(*) > 1')
             ->limit(1)
             ->exists();
 
         if ($duplicates) {
             throw new RuntimeException(
-                'Unique index simpanan tidak dapat dibuat karena ada baris dengan user_id, type, dan period yang duplikat. Tidak ada data yang dihapus; audit duplikasi tersebut lalu jalankan migrasi kembali.'
+                'Unique index simpanan wajib tidak dapat dibuat karena ada periode wajib duplikat untuk anggota. Tidak ada data yang dihapus; audit duplikasi tersebut lalu jalankan migrasi kembali.'
             );
         }
 
         Schema::table('simpanan', function ($table) {
-            $table->unique(['user_id', 'type', 'period'], 'simpanan_user_type_period_unique');
+            $table->date('wajib_period_key')->nullable()->storedAs("CASE WHEN type = 'wajib' THEN period ELSE NULL END");
+            $table->unique(['user_id', 'wajib_period_key'], 'simpanan_user_wajib_period_unique');
         });
     }
 
     public function down(): void
     {
         Schema::table('simpanan', function ($table) {
-            $table->dropUnique('simpanan_user_type_period_unique');
+            $table->dropUnique('simpanan_user_wajib_period_unique');
+            $table->dropColumn('wajib_period_key');
         });
     }
 };
