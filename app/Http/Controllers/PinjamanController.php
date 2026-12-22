@@ -68,13 +68,11 @@ class PinjamanController extends Controller
             $query->where('user_id', $request->user_id);
         }
 
-        $loans = $query->paginate(10);
+        $loans = $query->paginate(10)->withQueryString();
 
-        return response()->json([
-            'success' => true,
-            'role'    => $user->role,
-            'total'   => $loans->total(),
-            'data'    => $loans->map(function ($loan) use ($user) {
+        // Keep the response safe when historical/imported loans have no linked
+        // member row. A single incomplete relation must not break the whole list.
+        $items = $loans->getCollection()->map(function ($loan) use ($user) {
 
                 $canApprove =
                     ($user->role === 'BENDAHARA' && $loan->status === 'PENDING') ||
@@ -83,19 +81,34 @@ class PinjamanController extends Controller
                 return [
                     'pinjaman_id' => $loan->id,
                     'anggota' => [
-                        'id'   => $loan->user->id,
-                        'nama' => $loan->user->full_name,
+                        'id'   => $loan->user?->id,
+                        'nama' => $loan->user?->full_name ?? '-',
                     ],
-                    'loan_type'        => $loan->loan_type,
-                    'amount'           => (float) $loan->amount,
-                    'term_months'      => $loan->term_months,
-                    'status'           => $loan->status,
-                    'can_approve'      => $canApprove,
-                    'can_reject'       => $canApprove,
-                    'note'             => $loan->note,
-                    'tanggal_pengajuan'=> $loan->created_at->format('Y-m-d H:i'),
+                    'loan_type'         => $loan->loan_type,
+                    'amount'            => (float) $loan->amount,
+                    'term_months'       => (int) $loan->term_months,
+                    'status'            => $loan->status,
+                    'can_approve'       => $canApprove,
+                    'can_reject'        => $canApprove,
+                    'note'              => $loan->note,
+                    'tanggal_pengajuan' => $loan->created_at?->format('Y-m-d H:i'),
                 ];
-            }),
+            })
+            ->values()
+            ->all();
+
+        return response()->json([
+            'success' => true,
+            'role'    => $user->role,
+            'total'   => $loans->total(),
+            'data'    => $items,
+            'pagination' => [
+                'current_page' => $loans->currentPage(),
+                'last_page'    => $loans->lastPage(),
+                'per_page'     => $loans->perPage(),
+                'from'         => $loans->firstItem(),
+                'to'           => $loans->lastItem(),
+            ],
         ]);
     }
 
