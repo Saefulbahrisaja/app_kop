@@ -23,10 +23,10 @@ class KasKoperasiService
 
         $cicilan = DB::table('cicilan')
             ->join('pinjaman', 'pinjaman.id', '=', 'cicilan.loan_id')
-            ->whereNotNull('paid_at')
+            ->whereNotNull('cicilan.paid_at')
             ->whereNotNull('pinjaman.approved_at')
-            ->whereDate('paid_at', '<', $tanggal)
-            ->sum('amount');
+            ->whereDate('cicilan.paid_at', '<', $tanggal)
+            ->sum('cicilan.amount');
 
         $pendapatan = DB::table('pendapatan')
             ->where('status', 'APPROVED')
@@ -77,9 +77,9 @@ class KasKoperasiService
     {
         return (float) DB::table('cicilan')
             ->join('pinjaman', 'pinjaman.id', '=', 'cicilan.loan_id')
-            ->whereNotNull('paid_at')
+            ->whereNotNull('cicilan.paid_at')
             ->whereNotNull('pinjaman.approved_at')
-            ->sum('amount');
+            ->sum('cicilan.amount');
     }
     private function totalPinjaman()
     {
@@ -201,12 +201,12 @@ class KasKoperasiService
         $cicilan = DB::table('cicilan')
             ->join('pinjaman', 'pinjaman.id', '=', 'cicilan.loan_id')
             ->selectRaw("
-                DATE_FORMAT(paid_at,'%Y-%m') periode,
-                SUM(amount) total
+                DATE_FORMAT(cicilan.paid_at,'%Y-%m') periode,
+                SUM(cicilan.amount) total
             ")
-            ->whereNotNull('paid_at')
+            ->whereNotNull('cicilan.paid_at')
             ->whereNotNull('pinjaman.approved_at')
-            ->whereBetween('paid_at', [$start, $end])
+            ->whereBetween('cicilan.paid_at', [$start, $end])
             ->groupBy('periode');
 
         $pendapatan = DB::table('pendapatan')
@@ -219,7 +219,7 @@ class KasKoperasiService
             ->whereNotNull('approved_at')
             ->whereDate('approved_at', '>=', $start->toDateString())
             ->whereDate('approved_at', '<=', $end->toDateString())
-            ->groupBy('periode');
+            ->groupByRaw("DATE_FORMAT(approved_at,'%Y-%m')");
 
         return DB::query()
             ->fromSub(
