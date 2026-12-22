@@ -97,7 +97,11 @@ class CicilanController extends Controller
     // ✅ Melihat semua cicilan untuk pinjaman tertentu
     public function index(Request $r, $loanId)
     {
-        $loan = ModelPinjaman::where('user_id', $r->user()->id)->findOrFail($loanId);
+        $query = ModelPinjaman::query();
+        if ($r->user()->role !== 'BENDAHARA') {
+            $query->where('user_id', $r->user()->id);
+        }
+        $loan = $query->findOrFail($loanId);
 
         return response()->json([
             'loan' => $loan,

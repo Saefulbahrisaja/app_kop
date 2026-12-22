@@ -234,8 +234,6 @@ public function totalByType(Request $r)
 
 
 
-
-
     public function mutations(Request $r)
     {
         $mutations = $r->user()->savings()

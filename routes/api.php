@@ -82,7 +82,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/pendapatan', [PendapatanController::class, 'store']);
 
         // ===== CICILAN =====
-        Route::get('/loans/{loan}/installments', [CicilanController::class, 'index']);
         Route::get('/tagihan',                   [CicilanController::class, 'TagihanUser']);
         Route::post('/bulk',                     [CicilanController::class, 'bulkPayment']);
     });
@@ -93,6 +92,7 @@ Route::middleware('auth:sanctum')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::middleware('role:BENDAHARA')->group(function () {
+        Route::get('/loans/{loan}/installments', [CicilanController::class, 'index']);
         Route::post('/bendahara/simpanan-wajib/manual', [SimpananController::class, 'storeManualWajib']);
         Route::post('/bendahara/pinjaman/cicilan/manual', [CicilanController::class, 'storeManualPayment']);
         
