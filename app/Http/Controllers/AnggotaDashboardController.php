@@ -59,6 +59,8 @@ class AnggotaDashboardController extends Controller
                 'berikutnya' => $ratBerikutnya,
             ],
             'shu' => $shuData,
+            'pendapatan_shu_tahun_ini' => $shuData['pendapatan_shu'],
+            'pengeluaran_shu_tahun_ini' => $shuData['pengeluaran'],
             'sisa_shu' => $shuData['sisa_shu'],
             // Retain the existing dashboard summary fields consumed by clients.
             'simpanan' => [
@@ -67,11 +69,13 @@ class AnggotaDashboardController extends Controller
                 'manasuka' => (float) ($simpananData['manasuka'] ?? 0),
             ],
             'kas' => [
+                'cakupan' => 'akumulatif',
                 'saldo' => $kasData['saldo'],
                 'inflow' => $kasData['inflow'],
                 'outflow' => $kasData['outflow'],
                 'pinjaman' => $kasData['pinjaman'],
                 'pengeluaran' => $kasData['expense'],
+                'pengeluaran_akumulatif' => $kasData['expense'],
                 'penarikan' => $kasData['withdrawal'],
             ],
             'piutang' => [
@@ -81,11 +85,16 @@ class AnggotaDashboardController extends Controller
             ],
             'kas_akuntansi' => [
                 'saldo_kas' => $kasAkuntansi['saldo_kas'],
-                'pendapatan_shu' => $kasAkuntansi['pendapatan_shu'],
-                'pendapatan_shu_anggota' => $kasAkuntansi['pendapatan_shu_anggota'],
-                'pengeluaran' => $kasAkuntansi['pengeluaran'],
+                'saldo_kas_akumulatif' => $kasAkuntansi['saldo_kas'],
+                'tahun_shu' => $shuData['tahun'],
+                'pendapatan_shu' => $shuData['pendapatan_shu'],
+                'pendapatan_shu_anggota' => $shuData['pendapatan_shu'],
+                'pengeluaran' => $shuData['pengeluaran'],
+                'pendapatan_shu_akumulatif' => $kasAkuntansi['pendapatan_shu'],
+                'pengeluaran_akumulatif' => $kasAkuntansi['pengeluaran'],
                 'penarikan' => $kasAkuntansi['withdrawal'],
                 'saldo_bersih' => $kasAkuntansi['saldo_bersih'],
+                'saldo_bersih_akumulatif' => $kasAkuntansi['saldo_bersih'],
                 'sisa_shu' => $shuData['sisa_shu'],
             ],
             'status_saldo' => $statusSaldo,

@@ -54,7 +54,7 @@ class KasKoperasiService
             ->whereDate('paid_at', '<', $tanggal)
             ->sum('amount');
 
-        return (float) (
+        return round((float) (
 
             ($simpanan + $cicilan + $pendapatan)
 
@@ -62,7 +62,7 @@ class KasKoperasiService
 
             ($pinjaman + $expense + $withdrawal)
 
-        );
+        ), 2);
     }
     private function totalSimpanan()
     {
@@ -112,22 +112,22 @@ class KasKoperasiService
 
     public function kasSummary()
     {
-        $simpanan    = $this->totalSimpanan();
-        $cicilan     = $this->totalCicilan();
-        $pendapatan  = $this->totalPendapatan();
+        $simpanan    = round($this->totalSimpanan(), 2);
+        $cicilan     = round($this->totalCicilan(), 2);
+        $pendapatan  = round($this->totalPendapatan(), 2);
 
-        $pinjaman    = $this->totalPinjaman();
-        $expense     = $this->totalExpense();
-        $withdrawal  = $this->totalWithdrawal();
+        $pinjaman    = round($this->totalPinjaman(), 2);
+        $expense     = round($this->totalExpense(), 2);
+        $withdrawal  = round($this->totalWithdrawal(), 2);
 
         // Semua pemasukan
-        $inflow = $simpanan + $cicilan + $pendapatan;
+        $inflow = round($simpanan + $cicilan + $pendapatan, 2);
 
         // Semua pengeluaran
-        $outflow = $pinjaman + $expense + $withdrawal;
+        $outflow = round($pinjaman + $expense + $withdrawal, 2);
 
         // Saldo kas
-        $saldo = $inflow - $outflow;
+        $saldo = round($inflow - $outflow, 2);
 
         return [
 
@@ -379,11 +379,11 @@ class KasKoperasiService
 
         foreach ($periode as $p) {
 
-            $masuk = (float) ($inflow[$p] ?? 0);
+            $masuk = round((float) ($inflow[$p] ?? 0), 2);
 
-            $keluar = (float) ($outflow[$p] ?? 0);
+            $keluar = round((float) ($outflow[$p] ?? 0), 2);
 
-            $saldo += $masuk - $keluar;
+            $saldo = round($saldo + $masuk - $keluar, 2);
 
             $hasil[] = [
 
@@ -393,7 +393,7 @@ class KasKoperasiService
 
                 "outflow" => $keluar,
 
-                "saldo" => $saldo
+                "saldo" => round($saldo, 2)
 
             ];
         }
@@ -437,20 +437,20 @@ class KasKoperasiService
                 $i
             );
 
-            $masuk = (float)($inflow[$periode] ?? 0);
+            $masuk = round((float) ($inflow[$periode] ?? 0), 2);
 
-            $keluar = (float)($outflow[$periode] ?? 0);
+            $keluar = round((float) ($outflow[$periode] ?? 0), 2);
 
-            $saldo += $masuk;
+            $saldo = round($saldo + $masuk, 2);
 
-            $saldo -= $keluar;
+            $saldo = round($saldo - $keluar, 2);
 
             $data[] = [
 
                 "periode" => $periode,
                 "inflow" => $masuk,
                 "outflow" => $keluar,
-                "saldo" => $saldo
+                "saldo" => round($saldo, 2)
 
             ];
         }

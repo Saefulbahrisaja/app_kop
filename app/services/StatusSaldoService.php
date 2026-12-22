@@ -30,7 +30,7 @@ class StatusSaldoService
         }
 
         return [
-            'saldo'  => $saldo,
+            'saldo'  => round($saldo, 2),
             'status' => $status,
             'color'  => $color,
         ];

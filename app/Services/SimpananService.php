@@ -16,15 +16,15 @@ class SimpananService
         ->groupBy('type')
         ->pluck('total', 'type');
 
-    $totalSimpanan = $simpananGroup->sum();
+    $totalSimpanan = round((float) $simpananGroup->sum(), 2);
 
 
     return [
         // Rincian Simpanan (Sesuai kategori di UI)
-        'pokok'    => (float) ($simpananGroup['pokok'] ?? 0),
-        'wajib'    => (float) ($simpananGroup['wajib'] ?? 0),
-        'manasuka' => (float) ($simpananGroup['manasuka'] ?? 0),
-        'total_simpanan'    => (float) $totalSimpanan,
+        'pokok'    => round((float) ($simpananGroup['pokok'] ?? 0), 2),
+        'wajib'    => round((float) ($simpananGroup['wajib'] ?? 0), 2),
+        'manasuka' => round((float) ($simpananGroup['manasuka'] ?? 0), 2),
+        'total_simpanan' => $totalSimpanan,
 
     ];
 }
