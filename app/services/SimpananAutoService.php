@@ -58,8 +58,11 @@ class SimpananAutoService
      */
     public function ensureWajibPeriods(int $userId): int
     {
-        $start = now()->startOfMonth();
-        $end = $start->copy()->addMonths(11);
+        // During December, prepare the coming calendar year; otherwise use the
+        // current calendar year. This makes January through December available.
+        $targetYear = now()->month === 12 ? now()->year + 1 : now()->year;
+        $start = Carbon::create($targetYear, 1, 1)->startOfMonth();
+        $end = Carbon::create($targetYear, 12, 1)->startOfMonth();
         $existing = ModelSimpanan::where('user_id', $userId)
             ->where('type', 'wajib')
             ->whereBetween('period', [$start->toDateString(), $end->toDateString()])

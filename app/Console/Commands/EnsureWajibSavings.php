@@ -24,7 +24,7 @@ class EnsureWajibSavings extends Command
                 }
             });
 
-        $this->info("{$created} tagihan simpanan wajib dibuat untuk 12 bulan berjalan ke depan.");
+        $this->info("{$created} tagihan simpanan wajib dibuat untuk Januari sampai Desember tahun target.");
 
         return self::SUCCESS;
     }
