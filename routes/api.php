@@ -90,8 +90,7 @@ Route::middleware('auth:sanctum')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::middleware('role:BENDAHARA')->group(function () {
-        Route::get('/bendahara/laporan/simpanan-anggota', [LaporanAnggotaController::class, 'data']);
-        Route::get('/bendahara/laporan/simpanan-anggota/pdf', [LaporanAnggotaController::class, 'pdf']);
+        
         // Short aliases for the Android bendahara client.
         Route::get('/bendahara/laporan/anggota', [LaporanAnggotaController::class, 'data']);
         Route::get('/bendahara/laporan/anggota/pdf', [LaporanAnggotaController::class, 'pdf']);
@@ -137,7 +136,8 @@ Route::middleware('auth:sanctum')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::middleware('role:BENDAHARA,KETUA')->group(function () {
-
+Route::get('/bendahara/laporan/simpanan-anggota', [LaporanAnggotaController::class, 'data']);
+        Route::get('/bendahara/laporan/simpanan-anggota/pdf', [LaporanAnggotaController::class, 'pdf']);
         Route::post('/bendahara/simpanan-wajib/generate', [SimpananController::class, 'generateWajibPeriods']);
         Route::get('/bendahara/rat', [RatInformasiController::class, 'index']);
         Route::post('/bendahara/rat', [RatInformasiController::class, 'store']);
