@@ -12,6 +12,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
+use App\Services\SimpananAutoService;
 
 class AuthController extends Controller
 {
@@ -65,7 +66,7 @@ public function register(Request $r)
 
 
 
-public function verifyUser(Request $r, $userId)
+public function verifyUser(Request $r, $userId, SimpananAutoService $auto)
 {
     $v = Validator::make($r->all(), [
         'tanggal_gabung'    => 'required|date',
@@ -135,6 +136,7 @@ public function verifyUser(Request $r, $userId)
          * SIMPANAN (INPUT ADMIN)
          * =============================== */
         $period = $tanggalGabung->format('Y-m-d');
+        $wajibPeriod = $tanggalGabung->copy()->startOfMonth()->format('Y-m-d');
         $now = now();
 
         $user->savings()->createMany([
@@ -148,7 +150,7 @@ public function verifyUser(Request $r, $userId)
             [
                 'type' => 'wajib',
                 'amount' => $r->simpanan_wajib,
-                'period' => $period,
+                'period' => $wajibPeriod,
                 'paid_at' =>$period,
                 'approved_at' => $now
             ],
@@ -160,6 +162,9 @@ public function verifyUser(Request $r, $userId)
                 'approved_at' => $now
             ]
         ]);
+
+        // Tagihan bulan dan sisa tahun berjalan langsung tersedia setelah verifikasi.
+        $auto->ensureWajibPeriods((int) $user->id);
 
         /* ===============================
          * EMAIL
@@ -178,7 +183,7 @@ public function verifyUser(Request $r, $userId)
 
 
 
-public function login(Request $r)
+public function login(Request $r, SimpananAutoService $auto)
 {
     $r->validate([
         'username' => 'required',
@@ -206,6 +211,11 @@ public function login(Request $r)
         return response()->json([
             'message' => 'Akun belum diverifikasi admin'
         ], 403);
+    }
+
+    if ($user->role === 'MEMBER') {
+        // Menjamin tagihan tahun berjalan tersedia saat anggota mulai memakai aplikasi.
+        $auto->ensureWajibPeriods((int) $user->id);
     }
 
     // 4️⃣ Login berhasil

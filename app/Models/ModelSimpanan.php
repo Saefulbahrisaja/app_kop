@@ -17,6 +17,7 @@ class ModelSimpanan extends Model
         'period',
         'paid_at',
         'approved_at', // ✅ WAJIB ADA
+        'balance_after',
     ];
 
    public function user()

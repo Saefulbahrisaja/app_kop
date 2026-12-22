@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\ModelUser as User;
+use App\Models\ModelSimpanan;
+use App\Models\ModelPinjaman;
 
 class AnggotaController extends Controller
 {
@@ -52,6 +54,44 @@ class AnggotaController extends Controller
             'success' => true,
             'total'   => $anggota->count(),
             'data'    => $anggota
+        ]);
+    }
+
+    public function show(Request $r, $id)
+    {
+        if (!in_array($r->user()->role, ['BENDAHARA', 'KETUA'])) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $anggota = User::where('role', 'MEMBER')->findOrFail($id);
+        $simpanan = ModelSimpanan::where('user_id', $anggota->id)
+            ->whereNotNull('approved_at')->get();
+        $pinjaman = ModelPinjaman::where('user_id', $anggota->id)
+            ->with('installments')->latest()->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'anggota' => $anggota->only([
+                    'id', 'username', 'full_name', 'alamat', 'tanggal_lahir',
+                    'agama', 'tanggal_gabung', 'no_hp', 'email', 'no_anggota', 'status'
+                ]),
+                'simpanan' => [
+                    'pokok' => (float) $simpanan->where('type', 'pokok')->sum('amount'),
+                    'wajib' => (float) $simpanan->where('type', 'wajib')->sum('amount'),
+                    'manasuka' => (float) $simpanan->where('type', 'manasuka')->sum('amount'),
+                    'total' => (float) $simpanan->sum('amount'),
+                ],
+                'pinjaman' => $pinjaman->map(fn ($loan) => [
+                    'id' => $loan->id,
+                    'jenis' => $loan->loan_type,
+                    'amount' => (float) $loan->amount,
+                    'status' => $loan->status,
+                    'tenor' => $loan->term_months,
+                    'sisa_cicilan' => $loan->installments->whereNull('paid_at')->count(),
+                    'created_at' => $loan->created_at,
+                ])->values(),
+            ],
         ]);
     }
 

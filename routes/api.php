@@ -12,6 +12,7 @@ use App\Http\Controllers\LpjController;
 use App\Http\Controllers\PendapatanController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\ForgotPasswordController;
+use App\Http\Controllers\AnggotaController;
 
 /*
 |--------------------------------------------------------------------------
@@ -56,7 +57,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/info/dashboard', [BendaharaController::class, 'dashboard']);
         Route::get('/summary', function (Request $r) {
             return response()->json([
-                'total_savings' => $r->user()->savings()->sum('balance'),
+                'total_savings' => $r->user()->savings()
+                    ->whereNotNull('approved_at')
+                    ->sum('amount'),
                 'total_loans'   => $r->user()->loans()
                     ->where('status', 'APPROVED')
                     ->sum('amount'),
@@ -123,6 +126,13 @@ Route::middleware('auth:sanctum')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::middleware('role:BENDAHARA,KETUA')->group(function () {
+
+        Route::post('/bendahara/simpanan-wajib/generate', [SimpananController::class, 'generateWajibPeriods']);
+
+        Route::get('/anggota', [AnggotaController::class, 'index']);
+        Route::get('/anggota/{id}', [AnggotaController::class, 'show']);
+        Route::get('/bendahara/anggota/{id}', [AnggotaController::class, 'show']);
+        Route::get('/payments/list', [CicilanController::class, 'listPayments']);
 
         Route::prefix('withdrawals')->group(function () {
             Route::get('/list', [SimpananController::class, 'withdrawalRequests']);

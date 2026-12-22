@@ -56,27 +56,38 @@ class SimpananAutoService
      * SIMPANAN WAJIB (JAN–DES TAHUN AKTIF)
      * ===============================
      */
-    public function ensureWajibPeriods(int $userId): void
+    public function ensureWajibPeriods(int $userId): int
     {
-        $year = now()->year;
+        $start = now()->startOfMonth();
+        $end = $start->copy()->addMonths(11);
+        $existing = ModelSimpanan::where('user_id', $userId)
+            ->where('type', 'wajib')
+            ->whereBetween('period', [$start->toDateString(), $end->toDateString()])
+            ->pluck('period')
+            ->map(fn ($period) => Carbon::parse($period)->startOfMonth()->format('Y-m'))
+            ->all();
+        $existing = array_fill_keys($existing, true);
+        $created = 0;
 
-        $start = Carbon::create($year, 1, 1);
-        $end   = Carbon::create($year, 12, 1);
+        for ($offset = 0; $offset < 12; $offset++) {
+            $period = $start->copy()->addMonthsNoOverflow($offset)->startOfMonth();
+            if (isset($existing[$period->format('Y-m')])) {
+                continue;
+            }
 
-        while ($start <= $end) {
-
-            ModelSimpanan::firstOrCreate(
-                [
-                    'user_id' => $userId,
-                    'type'    => 'wajib',
-                    'period'  => $start->copy(),
-                ],
-                [
-                    'paid_at' => null,
-                ]
-            );
-
-            $start->addMonth();
+            // Skip a concurrent duplicate if another request generated this month first.
+            $inserted = ModelSimpanan::insertOrIgnore([
+                'user_id' => $userId,
+                'type' => 'wajib',
+                'amount' => 0,
+                'period' => $period->toDateString(),
+                'paid_at' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $created += $inserted;
         }
+
+        return $created;
     }
 }
