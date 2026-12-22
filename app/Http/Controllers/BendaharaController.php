@@ -28,6 +28,7 @@ class BendaharaController extends Controller
     ) {
 
         $kasData = $kas->kasSummary();
+        $kasTahun = $kas->kasSummaryTahunIni();
         $kasAkuntansi = $kas->kasSummaryAkuntansi();
         $piutangData = $piutang->summary();
         $simpananData = $simpanan->summary();
@@ -49,18 +50,24 @@ class BendaharaController extends Controller
 
             "kas" => [
 
-                "cakupan"     => "akumulatif",
+                "saldo_cakupan" => "akumulatif",
+                "arus_cakupan" => "tahun_berjalan",
                 "saldo"       => $kasData["saldo"],
-                "inflow"      => $kasData["inflow"],
-                "outflow"     => $kasData["outflow"],
-                "pinjaman"    => $kasData["pinjaman"],
-                "pengeluaran" => $kasData["expense"],
+                "tahun"       => $kasTahun["tahun"],
+                "inflow"      => $kasTahun["inflow"],
+                "outflow"     => $kasTahun["outflow"],
+                "pinjaman"    => $kasTahun["pinjaman"],
+                "pengeluaran" => $kasTahun["pengeluaran"],
+                "penarikan"   => $kasTahun["penarikan"],
+                "inflow_akumulatif" => $kasData["inflow"],
+                "outflow_akumulatif" => $kasData["outflow"],
                 "pengeluaran_akumulatif" => $kasData["expense"],
-                "penarikan"   => $kasData["withdrawal"],
 
             ],
 
             "piutang" => [
+                "tahun" => $piutangData["tahun"],
+                "cakupan" => "pinjaman_disetujui_tahun_berjalan",
                 "total_pinjaman" => (float)$piutangData["total_pinjaman"],
                 "terbayar"       => (float)$piutangData["total_terbayar"],
                 "sisa"           => (float)$piutangData["sisa_piutang"],
@@ -79,7 +86,8 @@ class BendaharaController extends Controller
                 // Keep lifetime cash totals available under explicit names.
                 "pendapatan_shu_akumulatif" => $kasAkuntansi["pendapatan_shu"],
                 "pengeluaran_akumulatif" => $kasAkuntansi["pengeluaran"],
-                "penarikan"      => $kasAkuntansi["withdrawal"],
+                "penarikan"      => $kasTahun["penarikan"],
+                "arus_bersih_tahun_ini" => $kasTahun["arus_bersih"],
                 "saldo_bersih"   => $kasAkuntansi["saldo_bersih"],
                 "saldo_bersih_akumulatif" => $kasAkuntansi["saldo_bersih"],
                 "sisa_shu"       => $shuData["sisa_shu"]

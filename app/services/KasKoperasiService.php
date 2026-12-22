@@ -144,6 +144,59 @@ class KasKoperasiService
 
         ];
     }
+
+    /** Cash transactions recorded from January 1 through today. */
+    public function kasSummaryTahunIni(): array
+    {
+        $start = now()->startOfYear();
+        $end = now()->endOfDay();
+
+        $simpanan = round((float) DB::table('simpanan')
+            ->whereNotNull('paid_at')->whereNotNull('approved_at')
+            ->where('amount', '>', 0)->whereBetween('paid_at', [$start, $end])
+            ->sum('amount'), 2);
+
+        $cicilan = round((float) DB::table('cicilan')
+            ->join('pinjaman', 'pinjaman.id', '=', 'cicilan.loan_id')
+            ->whereNotNull('pinjaman.approved_at')->whereNotNull('cicilan.paid_at')
+            ->whereBetween('cicilan.paid_at', [$start, $end])
+            ->sum('cicilan.amount'), 2);
+
+        $pendapatanShu = round((float) DB::table('pendapatan')
+            ->where('status', 'APPROVED')->where('type', 'SHU')
+            ->whereNotNull('approved_at')->whereBetween('approved_at', [$start, $end])
+            ->sum('amount'), 2);
+
+        $pinjaman = round((float) DB::table('pinjaman')
+            ->whereNotNull('approved_at')->whereBetween('approved_at', [$start, $end])
+            ->sum('amount'), 2);
+
+        $pengeluaran = round((float) DB::table('expense')
+            ->whereNotNull('approved_at')->whereBetween('approved_at', [$start, $end])
+            ->sum('amount'), 2);
+
+        $penarikan = round((float) DB::table('tarik_simpanan')
+            ->where('status', 'PAID')->whereNotNull('paid_at')
+            ->whereBetween('paid_at', [$start, $end])
+            ->sum('amount'), 2);
+
+        $inflow = round($simpanan + $cicilan + $pendapatanShu, 2);
+        $outflow = round($pinjaman + $pengeluaran + $penarikan, 2);
+
+        return [
+            'tahun' => now()->year,
+            'simpanan' => $simpanan,
+            'cicilan' => $cicilan,
+            'pendapatan_shu' => $pendapatanShu,
+            'pinjaman' => $pinjaman,
+            'pengeluaran' => $pengeluaran,
+            'penarikan' => $penarikan,
+            'inflow' => $inflow,
+            'outflow' => $outflow,
+            'arus_bersih' => round($inflow - $outflow, 2),
+        ];
+    }
+
     public function statusKas()
     {
         $saldo = $this->kasSummary()['saldo'];
