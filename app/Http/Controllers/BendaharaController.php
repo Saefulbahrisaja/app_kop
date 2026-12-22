@@ -112,9 +112,11 @@ class BendaharaController extends Controller
 
         // SIMPANAN WAJIB
         $tunggakanSimpanan = ModelUser::where('role', 'MEMBER')
+            ->where('status', 'active')
             ->whereDoesntHave('savings', function ($q) use ($start) {
                 $q->where('type', 'wajib')
-                    ->where('period', $start)
+                    ->whereDate('period', $start->toDateString())
+                    ->whereNotNull('paid_at')
                     ->whereNotNull('approved_at');
             })
             ->get(['id', 'full_name'])
@@ -127,8 +129,8 @@ class BendaharaController extends Controller
         // CICILAN
 
         $tunggakanCicilan = ModelCicilan::whereNull('paid_at')
-            ->whereDate('due_date', '<', now()) // 🔑 HANYA YANG TELAT
-            ->whereHas('loan.user')
+            ->whereDate('due_date', '<', Carbon::today())
+            ->whereHas('loan', fn ($q) => $q->where('status', 'APPROVED')->whereHas('user'))
             ->with([
                 'loan:id,user_id,loan_type,term_months,status',
                 'loan.user:id,full_name'
@@ -169,7 +171,7 @@ class BendaharaController extends Controller
     public function saldoSimpanan()
     {
         $data = ModelUser::where('role', 'MEMBER')
-            ->with(['savings' => fn($q) => $q->whereNotNull('approved_at')])
+            ->with(['savings' => fn($q) => $q->whereNotNull('paid_at')->whereNotNull('approved_at')])
             ->get()
             ->map(function ($u) {
 

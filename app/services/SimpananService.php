@@ -11,6 +11,7 @@ class SimpananService
    
     $simpananGroup = DB::table('simpanan')
         ->whereNotNull('paid_at')
+        ->whereNotNull('approved_at')
         ->select('type', DB::raw('SUM(amount) as total'))
         ->groupBy('type')
         ->pluck('total', 'type');

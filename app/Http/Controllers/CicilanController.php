@@ -244,6 +244,14 @@ class CicilanController extends Controller
 
                 if (!$cicilan) continue;
 
+                if (abs((float) $item['amount'] - (float) $cicilan->amount) > 0.01) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Nominal pembayaran cicilan harus sama dengan nominal tagihan.',
+                    ], 422);
+                }
+
                 $exists = ModelPayment::where('installment_id', $cicilan->id)
                     ->where('status', 'PENDING')
                     ->exists();
@@ -438,11 +446,20 @@ public function approveByProof(Request $r)
 
             if ($isSHU) {
 
-                $exists = \App\Models\ModelPendapatan::where('loan_id', $p->loan_id)
+                $income = \App\Models\ModelPendapatan::where('loan_id', $p->loan_id)
                     ->where('type', 'SHU')
-                    ->exists();
+                    ->lockForUpdate()
+                    ->first();
 
-                if (!$exists) {
+                if ($income && $income->status === 'PENDING') {
+                    $income->update([
+                        'amount' => $p->amount,
+                        'periode' => now(),
+                        'status' => 'APPROVED',
+                        'approved_at' => now(),
+                        'note' => $p->note,
+                    ]);
+                } elseif (!$income) {
                     \App\Models\ModelPendapatan::create([
                         'user_id' => $p->user_id,
                         'loan_id' => $p->loan_id,
@@ -450,6 +467,8 @@ public function approveByProof(Request $r)
                         'periode' => now(),
                         'type'    => 'SHU',
                         'note'    => $p->note,
+                        'status'  => 'APPROVED',
+                        'approved_at' => now(),
                     ]);
                 }
 

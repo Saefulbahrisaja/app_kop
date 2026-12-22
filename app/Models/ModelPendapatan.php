@@ -13,6 +13,13 @@ class ModelPendapatan extends Model
         'periode',
         'loan_id',
         'type',
-        'note'
+        'note',
+        'status',
+        'approved_at',
+    ];
+
+    protected $casts = [
+        'periode' => 'date',
+        'approved_at' => 'datetime',
     ];
 }

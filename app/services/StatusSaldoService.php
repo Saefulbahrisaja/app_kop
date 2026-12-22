@@ -13,11 +13,13 @@ class StatusSaldoService
      */
     public function hitung(float $saldo, float $sisaPiutang): array
     {
-        // default
         $status = 'AMAN';
         $color  = 'GREEN';
 
-        if ($sisaPiutang > 0) {
+        if ($saldo < 0) {
+            $status = 'BAHAYA';
+            $color  = 'RED';
+        } elseif ($sisaPiutang > 0) {
             if ($saldo < ($sisaPiutang * 0.5)) {
                 $status = 'BAHAYA';
                 $color  = 'RED';

@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\ModelPendapatan;
 use App\Models\ModelPinjaman;
 use App\Models\ModelPayment;
+use Illuminate\Support\Facades\DB;
 
 class PendapatanController extends Controller
 {
@@ -29,15 +30,19 @@ class PendapatanController extends Controller
     }
 
     // cek apakah SHU sudah dibayar (APPROVED)
-    $shuPaid = ModelPayment::where('loan_id', $loan->id)
+    $shuPendingOrPaid = ModelPayment::where('loan_id', $loan->id)
         ->whereNull('installment_id')
         ->whereNull('simpanan_id')
         ->where('note', 'like', '%SHU%')
-        ->where('status', 'APPROVED')
+        ->whereIn('status', ['PENDING', 'APPROVED'])
+        ->exists();
+    $manualPendingOrPaid = ModelPendapatan::where('loan_id', $loan->id)
+        ->where('type', 'SHU')
+        ->whereIn('status', ['PENDING', 'APPROVED'])
         ->exists();
 
     return response()->json([
-        'can_input' => !$shuPaid,
+        'can_input' => !($shuPendingOrPaid || $manualPendingOrPaid),
         'loan_id'   => $loan->id
     ]);
 }
@@ -55,8 +60,7 @@ class PendapatanController extends Controller
     // ================= VALIDASI PINJAMAN =================
     $loan = ModelPinjaman::where('id', $r->loan_id)
         ->where('user_id', $user->id)
-        ->whereIn('status', ['APPROVED', 'APPROVED_BENDAHARA'])
-        ->whereHas('installments', fn ($q) => $q->whereNull('paid_at'))
+        ->whereIn('status', ['APPROVED', 'LUNAS'])
         ->first();
 
     if (!$loan) {
@@ -68,11 +72,15 @@ class PendapatanController extends Controller
     // ================= CEGAH DOUBLE SHU =================
     $exists = ModelPendapatan::where('loan_id', $loan->id)
         ->where('type', 'SHU')
+        ->whereIn('status', ['PENDING', 'APPROVED'])
         ->exists();
+    $paymentExists = ModelPayment::where('loan_id', $loan->id)
+        ->whereNull('installment_id')->whereNull('simpanan_id')
+        ->whereIn('status', ['PENDING', 'APPROVED'])->exists();
 
-    if ($exists) {
+    if ($exists || $paymentExists) {
         return response()->json([
-            'error' => 'SHU untuk pinjaman ini sudah dibayarkan.'
+            'error' => 'Input SHU untuk pinjaman ini sudah ada dan sedang diproses atau sudah disetujui.'
         ], 400);
     }
 
@@ -83,7 +91,7 @@ class PendapatanController extends Controller
         strtoupper($loan->loan_type)
     );
 
-    $periode = now(); // ⬅️ TANGGAL BAYAR SHU
+    $periode = now()->toDateString();
 
     // ================= SIMPAN =================
     $data = ModelPendapatan::create([
@@ -92,14 +100,51 @@ class PendapatanController extends Controller
         'amount'  => $r->amount,
         'type'    => 'SHU',
         'periode' => $periode,
-        'note'    => $note
+        'note'    => $note,
+        'status' => 'PENDING',
+        'approved_at' => null,
     ]);
 
     return response()->json([
         'success' => true,
+        'message' => 'Input SHU menunggu persetujuan bendahara.',
         'data'    => $data
     ]);
 }
+
+    public function approve(Request $request, int $id)
+    {
+        $income = DB::transaction(function () use ($id) {
+            $income = ModelPendapatan::whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($income->status !== 'PENDING') {
+                abort(422, 'Input SHU sudah diproses.');
+            }
+
+            $income->update([
+                'status' => 'APPROVED',
+                'approved_at' => now(),
+                'periode' => now()->toDateString(),
+            ]);
+
+            return $income->fresh();
+        });
+
+        return response()->json(['success' => true, 'data' => $income]);
+    }
+
+    public function reject(Request $request, int $id)
+    {
+        $income = DB::transaction(function () use ($id) {
+            $income = ModelPendapatan::whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($income->status !== 'PENDING') {
+                abort(422, 'Input SHU sudah diproses.');
+            }
+            $income->update(['status' => 'REJECTED']);
+            return $income->fresh();
+        });
+
+        return response()->json(['success' => true, 'data' => $income]);
+    }
 
 
 }

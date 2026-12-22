@@ -15,6 +15,7 @@ class LaporanSimpananAnggotaService
             ->get();
 
         $savings = DB::table('simpanan')
+            ->whereNotNull('paid_at')
             ->whereNotNull('approved_at')
             ->select('user_id', 'type', DB::raw('SUM(amount) as total'))
             ->groupBy('user_id', 'type')

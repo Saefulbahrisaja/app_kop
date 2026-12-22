@@ -65,6 +65,7 @@ class AnggotaController extends Controller
 
         $anggota = User::where('role', 'MEMBER')->findOrFail($id);
         $simpanan = ModelSimpanan::where('user_id', $anggota->id)
+            ->whereNotNull('paid_at')
             ->whereNotNull('approved_at')->get();
         $pinjaman = ModelPinjaman::where('user_id', $anggota->id)
             ->with('installments')->latest()->get();

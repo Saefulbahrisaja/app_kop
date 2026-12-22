@@ -41,7 +41,8 @@ class SimpananController extends Controller
 {
     $user = $r->user();
     $simpanan = $user->savings()
-        ->whereNotNull('paid_at')              // ✅ sudah dibayar
+        ->whereNotNull('paid_at')
+        ->whereNotNull('approved_at')          // only confirmed deposits
         ->orderBy('paid_at', 'desc')
         ->get()
         ->map(function ($s) {
@@ -125,6 +126,8 @@ class SimpananController extends Controller
     {
         return response()->json([
             'data' => $r->user()->savings()
+                ->whereNotNull('paid_at')
+                ->whereNotNull('approved_at')
                 ->orderBy('created_at','desc')
                 ->get()
         ]);
@@ -177,7 +180,8 @@ public function totalByType(Request $r)
     public function mutations(Request $r)
     {
         $mutations = $r->user()->savings()
-            ->whereNotNull('paid_at')                 // ✅ hanya yang sudah dibayar
+            ->whereNotNull('paid_at')
+            ->whereNotNull('approved_at')
             ->orderBy('paid_at')                      // ✅ urut berdasarkan tanggal bayar
             ->get();
         $saldo = 0;
@@ -212,49 +216,31 @@ public function totalByType(Request $r)
             ], 403);
         }
 
-        /** CEK PENDING DULU */
-        $pending = SavingWithdrawal::where('user_id',$user->id)
-            ->where('type',$r->type)
-            ->where('status','PENDING')
-            ->exists();
+        $withdrawal = DB::transaction(function () use ($r, $user) {
+            ModelUser::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $open = SavingWithdrawal::where('user_id', $user->id)
+                ->where('type', $r->type)
+                ->whereIn('status', ['PENDING', 'APPROVED_BENDAHARA', 'APPROVED_KETUA'])
+                ->exists();
+            if ($open) {
+                abort(422, 'Masih ada pengajuan penarikan yang belum selesai.');
+            }
 
-        if ($pending) {
-            return response()->json([
-                'message' => 'Masih ada pengajuan penarikan yang belum diproses'
-            ], 422);
-        }
+            $saldo = $user->savings()
+                ->whereNotNull('paid_at')->whereNotNull('approved_at')
+                ->where('type', $r->type)->sum('amount');
+            if ($saldo <= 0) abort(422, 'Saldo simpanan tidak tersedia.');
+            if ($r->type === 'manasuka' && $saldo < $r->amount) {
+                abort(422, 'Saldo simpanan manasuka tidak mencukupi.');
+            }
 
-        /** HITUNG SALDO PER JENIS */
-        $saldo = $user->savings()
-            ->where('type', $r->type)
-            ->sum('amount');
-
-        if ($saldo <= 0) {
-            return response()->json([
-                'message' => 'Saldo tidak tersedia'
-            ], 422);
-        }
-
-        /** CEK SALDO MENCUKUPI */
-        if ($r->type === 'manasuka' && $saldo < $r->amount) {
-            return response()->json([
-                'message' => 'Saldo tidak mencukupi',
-                'saldo'   => $saldo
-            ], 422);
-        }
-
-        /** TENTUKAN AMOUNT FINAL */
-        $amount = $r->type === 'manasuka'
-            ? $r->amount
-            : $saldo; // pokok & wajib = full saldo
-
-        /** SIMPAN PENGAJUAN */
-        $withdrawal = SavingWithdrawal::create([
-            'user_id' => $user->id,
-            'type'    => $r->type,
-            'amount'  => $amount,
-            'status'  => 'PENDING'
-        ]);
+            return SavingWithdrawal::create([
+                'user_id' => $user->id,
+                'type' => $r->type,
+                'amount' => $r->type === 'manasuka' ? $r->amount : $saldo,
+                'status' => 'PENDING',
+            ]);
+        });
 
         return response()->json([
             'message' => 'Pengajuan penarikan berhasil, menunggu persetujuan',
@@ -309,10 +295,14 @@ public function totalByType(Request $r)
             }
 
             DB::transaction(function () use ($withdrawal){
-
-                $user = $withdrawal->user;
+                $withdrawal = SavingWithdrawal::whereKey($withdrawal->id)->lockForUpdate()->firstOrFail();
+                if ($withdrawal->status !== 'APPROVED_KETUA') {
+                    throw new \Exception('Pengajuan penarikan sudah diproses.');
+                }
+                $user = ModelUser::whereKey($withdrawal->user_id)->lockForUpdate()->firstOrFail();
 
                 $saldo = $user->savings()
+                    ->whereNotNull('paid_at')->whereNotNull('approved_at')
                     ->where('type',$withdrawal->type)
                     ->sum('amount');
 
@@ -320,7 +310,9 @@ public function totalByType(Request $r)
                     throw new \Exception("Saldo tidak mencukupi");
                 }
 
-                $currentBalance = $user->savings()->sum('amount');
+                $currentBalance = $user->savings()
+                    ->whereNotNull('paid_at')->whereNotNull('approved_at')
+                    ->sum('amount');
 
                 $user->savings()->create([
                     'type'=>$withdrawal->type,

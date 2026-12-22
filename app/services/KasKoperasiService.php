@@ -16,6 +16,8 @@ class KasKoperasiService
 
         $simpanan = DB::table('simpanan')
             ->whereNotNull('paid_at')
+            ->whereNotNull('approved_at')
+            ->where('amount', '>', 0)
             ->whereDate('paid_at', '<', $tanggal)
             ->sum('amount');
 
@@ -25,6 +27,7 @@ class KasKoperasiService
             ->sum('amount');
 
         $pendapatan = DB::table('pendapatan')
+            ->where('status', 'APPROVED')
             ->whereDate('periode', '<', $tanggal)
             ->sum('amount');
 
@@ -42,7 +45,7 @@ class KasKoperasiService
             ->sum('amount');
 
         $withdrawal = DB::table('tarik_simpanan')
-            ->where('status', 'DISBURSED')
+            ->where('status', 'PAID')
             ->whereDate('updated_at', '<', $tanggal)
             ->sum('amount');
 
@@ -60,6 +63,8 @@ class KasKoperasiService
     {
         return (float) DB::table('simpanan')
             ->whereNotNull('paid_at')
+            ->whereNotNull('approved_at')
+            ->where('amount', '>', 0)
             ->sum('amount');
     }
 
@@ -91,6 +96,7 @@ class KasKoperasiService
     private function totalPendapatan()
     {
         return (float) DB::table('pendapatan')
+            ->where('status', 'APPROVED')
             ->sum('amount');
     }
 
@@ -175,6 +181,8 @@ class KasKoperasiService
                 SUM(amount) total
             ")
             ->whereNotNull('paid_at')
+            ->whereNotNull('approved_at')
+            ->where('amount', '>', 0)
             ->whereBetween('paid_at', [$start, $end])
             ->groupBy('periode');
 
@@ -192,6 +200,7 @@ class KasKoperasiService
                 DATE_FORMAT(periode,'%Y-%m') periode,
                 SUM(amount) total
             ")
+            ->where('status', 'APPROVED')
             ->whereBetween('periode', [$start, $end])
             ->groupBy('periode');
 

@@ -107,7 +107,6 @@ class PinjamanController extends Controller
     public function store(Request $r,KasKoperasiService $kas,
     PiutangService $piutang)
     {
-        $SAFE_RATIO = 0.8;
         $r->validate([
             'amount'      => 'required|numeric|min:50000',
             'term_months' => 'required|integer|min:1',
@@ -216,6 +215,31 @@ class PinjamanController extends Controller
         'term_months' => 1
     ]);
 }
+
+
+        // Enforce the same tenure-based limits returned to the member app.
+        $joinedAt = $r->user()->tanggal_gabung
+            ? Carbon::parse($r->user()->tanggal_gabung)->startOfDay()
+            : null;
+        $yearsAsMember = $joinedAt && $joinedAt->lte(Carbon::today())
+            ? (int) $joinedAt->diffInYears(Carbon::today())
+            : 0;
+        $memberLimit = app(LoanLimitService::class)->getLimitByYears($yearsAsMember);
+
+        if ($memberLimit['max_nominal'] <= 0 || $memberLimit['max_tenor'] <= 0) {
+            return response()->json([
+                'error' => 'Batas pinjaman untuk masa keanggotaan Anda belum diatur.',
+            ], 422);
+        }
+
+        if ((float) $r->amount > $memberLimit['max_nominal'] || (int) $r->term_months > $memberLimit['max_tenor']) {
+            return response()->json([
+                'error' => 'Nominal atau tenor pengajuan melebihi batas sesuai masa keanggotaan.',
+                'maks_nominal' => $memberLimit['max_nominal'],
+                'maks_tenor_bulan' => $memberLimit['max_tenor'],
+                'masa_keanggotaan_tahun' => $yearsAsMember,
+            ], 422);
+        }
 
 
         // ================= RULE BARU: CEK SALDO KOPERASI =================

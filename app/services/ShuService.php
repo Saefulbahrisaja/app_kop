@@ -7,22 +7,18 @@ class ShuService
 {
     public function pendapatan($from, $to): array
     {
-        // jasa pinjaman = total cicilan terbayar (contoh sederhana)
-        $jasaPinjaman = DB::table('cicilan')
-            ->whereNotNull('paid_at')
-            ->whereBetween('paid_at', [$from, $to])
-            ->sum('amount');
-
-        // administrasi/denda (jika ada)
-        $administrasi = DB::table('payment')
-            ->where('status','APPROVED')
-            ->whereBetween('approved_at', [$from, $to])
+        // Cicilan adalah pengembalian pokok, bukan pendapatan jasa.
+        // SHU input yang sudah disetujui menjadi sumber pendapatan jasa.
+        $jasaPinjaman = DB::table('pendapatan')
+            ->where('status', 'APPROVED')
+            ->where('type', 'SHU')
+            ->whereBetween('periode', [$from, $to])
             ->sum('amount');
 
         return [
             'jasa_pinjaman' => (float)$jasaPinjaman,
-            'administrasi'  => (float)$administrasi,
-            'total'         => (float)($jasaPinjaman + $administrasi),
+            'administrasi'  => 0.0,
+            'total'         => (float) $jasaPinjaman,
         ];
     }
 
