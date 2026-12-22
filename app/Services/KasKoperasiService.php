@@ -22,13 +22,17 @@ class KasKoperasiService
             ->sum('amount');
 
         $cicilan = DB::table('cicilan')
+            ->join('pinjaman', 'pinjaman.id', '=', 'cicilan.loan_id')
             ->whereNotNull('paid_at')
+            ->whereNotNull('pinjaman.approved_at')
             ->whereDate('paid_at', '<', $tanggal)
             ->sum('amount');
 
         $pendapatan = DB::table('pendapatan')
             ->where('status', 'APPROVED')
-            ->whereDate('periode', '<', $tanggal)
+            ->where('type', 'SHU')
+            ->whereNotNull('approved_at')
+            ->whereDate('approved_at', '<', $tanggal)
             ->sum('amount');
 
         // ==========================
@@ -46,7 +50,8 @@ class KasKoperasiService
 
         $withdrawal = DB::table('tarik_simpanan')
             ->where('status', 'PAID')
-            ->whereDate('updated_at', '<', $tanggal)
+            ->whereNotNull('paid_at')
+            ->whereDate('paid_at', '<', $tanggal)
             ->sum('amount');
 
         return (float) (
@@ -71,7 +76,9 @@ class KasKoperasiService
     private function totalCicilan()
     {
         return (float) DB::table('cicilan')
+            ->join('pinjaman', 'pinjaman.id', '=', 'cicilan.loan_id')
             ->whereNotNull('paid_at')
+            ->whereNotNull('pinjaman.approved_at')
             ->sum('amount');
     }
     private function totalPinjaman()
@@ -90,6 +97,7 @@ class KasKoperasiService
     {
         return (float) DB::table('tarik_simpanan')
             ->where('status', 'PAID')
+            ->whereNotNull('paid_at')
             ->sum('amount');
     }
 
@@ -97,6 +105,8 @@ class KasKoperasiService
     {
         return (float) DB::table('pendapatan')
             ->where('status', 'APPROVED')
+            ->where('type', 'SHU')
+            ->whereNotNull('approved_at')
             ->sum('amount');
     }
 
@@ -124,6 +134,7 @@ class KasKoperasiService
             "simpanan"    => $simpanan,
             "cicilan"     => $cicilan,
             "pendapatan"  => $pendapatan,
+            "pendapatan_shu_anggota" => $pendapatan,
             "pinjaman"    => $pinjaman,
             "expense"     => $expense,
             "withdrawal"  => $withdrawal,
@@ -166,6 +177,7 @@ class KasKoperasiService
         return [
             "saldo_kas"      => $kas["saldo"],
             "pendapatan_shu" => $kas["pendapatan"],
+            "pendapatan_shu_anggota" => $kas["pendapatan"],
             "pengeluaran"    => $kas["expense"],
             "withdrawal"     => $kas["withdrawal"],
             "saldo_bersih"   => $kas["saldo"]
@@ -187,21 +199,26 @@ class KasKoperasiService
             ->groupBy('periode');
 
         $cicilan = DB::table('cicilan')
+            ->join('pinjaman', 'pinjaman.id', '=', 'cicilan.loan_id')
             ->selectRaw("
                 DATE_FORMAT(paid_at,'%Y-%m') periode,
                 SUM(amount) total
             ")
             ->whereNotNull('paid_at')
+            ->whereNotNull('pinjaman.approved_at')
             ->whereBetween('paid_at', [$start, $end])
             ->groupBy('periode');
 
         $pendapatan = DB::table('pendapatan')
             ->selectRaw("
-                DATE_FORMAT(periode,'%Y-%m') periode,
+                DATE_FORMAT(approved_at,'%Y-%m') periode,
                 SUM(amount) total
             ")
             ->where('status', 'APPROVED')
-            ->whereBetween('periode', [$start, $end])
+            ->where('type', 'SHU')
+            ->whereNotNull('approved_at')
+            ->whereDate('approved_at', '>=', $start->toDateString())
+            ->whereDate('approved_at', '<=', $end->toDateString())
             ->groupBy('periode');
 
         return DB::query()
@@ -247,11 +264,12 @@ class KasKoperasiService
 
         $withdrawal = DB::table('tarik_simpanan')
             ->selectRaw("
-            DATE_FORMAT(updated_at,'%Y-%m') periode,
+            DATE_FORMAT(paid_at,'%Y-%m') periode,
             SUM(amount) total
         ")
             ->where('status', 'PAID')
-            ->whereBetween('updated_at', [$start, $end])
+            ->whereNotNull('paid_at')
+            ->whereBetween('paid_at', [$start, $end])
             ->groupBy('periode');
 
         return DB::query()
@@ -394,9 +412,8 @@ class KasKoperasiService
 
         $tahun = $tahun ?? now()->year;
 
-        $start = Carbon::create($tahun, 1, 1);
-
-        $end = Carbon::create($tahun, 12, 31);
+        $start = Carbon::create($tahun, 1, 1)->startOfDay();
+        $end = Carbon::create($tahun, 12, 31)->endOfDay();
 
         $saldo = $this->saldoAwal($start);
 

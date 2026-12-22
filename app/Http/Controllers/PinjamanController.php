@@ -56,7 +56,7 @@ class PinjamanController extends Controller
         }
 
         if ($user->role === 'KETUA') {
-            $query->whereIn('status', ['APPROVED_BENDAHARA', 'APPROVED']);
+            $query->whereIn('status', ['APPROVED_BENDAHARA']);
         }
 
         // Filter opsional
@@ -288,7 +288,12 @@ class PinjamanController extends Controller
                 ->where('status', 'PENDING')
                 ->exists();
 
-            if (!$shuPaid || $shuPending) {
+            $manualShuPaid = \App\Models\ModelPendapatan::where('loan_id', $lastApprovedLoan->id)
+                ->where('type', 'SHU')->where('status', 'APPROVED')->exists();
+            $manualShuPending = \App\Models\ModelPendapatan::where('loan_id', $lastApprovedLoan->id)
+                ->where('type', 'SHU')->where('status', 'PENDING')->exists();
+
+            if ((!$shuPaid && !$manualShuPaid) || $shuPending || $manualShuPending) {
                 return response()->json([
                     'error' => 'Pengajuan ditolak. SHU dari pinjaman sebelumnya belum diselesaikan.',
                     'reason'=> 'SHU_UNPAID'

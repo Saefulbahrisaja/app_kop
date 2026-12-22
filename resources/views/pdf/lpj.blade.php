@@ -17,8 +17,7 @@ th{background:#eee}
 
 <table>
 <tr><th colspan="2">Pendapatan</th></tr>
-<tr><td>Jasa Pinjaman</td><td class="right">Rp {{ number_format($pendapatan['jasa_pinjaman'],0,',','.') }}</td></tr>
-<tr><td>Administrasi</td><td class="right">Rp {{ number_format($pendapatan['administrasi'],0,',','.') }}</td></tr>
+<tr><td>SHU anggota disetujui</td><td class="right">Rp {{ number_format($pendapatan['shu_anggota'],0,',','.') }}</td></tr>
 <tr><th>Total</th><th class="right">Rp {{ number_format($pendapatan['total'],0,',','.') }}</th></tr>
 </table>
 
@@ -29,15 +28,8 @@ th{background:#eee}
 </table>
 
 <table>
-<tr><th colspan="2">SHU</th></tr>
-<tr><td>Nilai SHU</td><td class="right">Rp {{ number_format($nilaiSHU,0,',','.') }}</td></tr>
-</table>
-
-<table>
-<tr><th colspan="2">Pembagian SHU</th></tr>
-@foreach($pembagian as $k=>$v)
-<tr><td>{{ ucfirst(str_replace('_',' ',$k)) }}</td><td class="right">Rp {{ number_format($v,0,',','.') }}</td></tr>
-@endforeach
+<tr><th colspan="2">Surplus / Defisit Usaha</th></tr>
+<tr><td>Pendapatan SHU anggota dikurangi biaya</td><td class="right">Rp {{ number_format($nilaiSHU,0,',','.') }}</td></tr>
 </table>
 </body>
 </html>

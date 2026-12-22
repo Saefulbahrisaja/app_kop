@@ -9,7 +9,11 @@ class Modeltariksimpanan extends Model
 {
     use HasFactory;
     protected $table = 'tarik_simpanan';
-    protected $fillable = ['user_id','type','amount','status'];
+    protected $fillable = ['user_id','type','amount','status','paid_at'];
+
+    protected $casts = [
+        'paid_at' => 'datetime',
+    ];
 
     public function user()
     {

@@ -9,35 +9,42 @@ class LpjController extends Controller
 {
     public function lpj(Request $r, ShuService $shu)
     {
-        $from = $r->query('from', now()->startOfYear());
-        $to   = $r->query('to',   now()->endOfYear());
+        $r->validate([
+            'from' => 'nullable|date_format:Y-m-d',
+            'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
+        ]);
+        $from = $r->query('from', now()->startOfYear()->toDateString());
+        $to = $r->query('to', now()->endOfYear()->toDateString());
 
         $pendapatan = $shu->pendapatan($from, $to);
         $biaya      = $shu->biaya($from, $to);
         $nilaiSHU   = $shu->hitungSHU($pendapatan, $biaya);
-        $pembagian  = $shu->pembagian($nilaiSHU);
 
         return response()->json([
             'periode'    => ['from'=>$from, 'to'=>$to],
             'pendapatan' => $pendapatan,
             'biaya'      => $biaya,
+            'surplus_usaha' => $nilaiSHU,
+            // Legacy key retained for existing mobile API clients.
             'shu'        => $nilaiSHU,
-            'pembagian'  => $pembagian,
         ]);
     }
 
     public function lpjPdf(Request $r, ShuService $shu)
     {
-        $from = $r->query('from', now()->startOfYear());
-        $to   = $r->query('to',   now()->endOfYear());
+        $r->validate([
+            'from' => 'nullable|date_format:Y-m-d',
+            'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
+        ]);
+        $from = $r->query('from', now()->startOfYear()->toDateString());
+        $to = $r->query('to', now()->endOfYear()->toDateString());
 
         $pendapatan = $shu->pendapatan($from, $to);
         $biaya      = $shu->biaya($from, $to);
         $nilaiSHU   = $shu->hitungSHU($pendapatan, $biaya);
-        $pembagian  = $shu->pembagian($nilaiSHU);
 
         $pdf = Pdf::loadView('pdf.lpj', compact(
-            'from','to','pendapatan','biaya','nilaiSHU','pembagian'
+            'from','to','pendapatan','biaya','nilaiSHU'
         ))->setPaper('A4','portrait');
 
         return $pdf->download('LPJ-Koperasi.pdf');

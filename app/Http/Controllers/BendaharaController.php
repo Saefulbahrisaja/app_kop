@@ -84,6 +84,7 @@ class BendaharaController extends Controller
                 "saldo_kas"      => $kasAkuntansi["saldo_kas"],
 
                 "pendapatan_shu" => $kasAkuntansi["pendapatan_shu"],
+                "pendapatan_shu_anggota" => $kasAkuntansi["pendapatan_shu_anggota"],
 
                 "pengeluaran"    => $kasAkuntansi["pengeluaran"],
 
@@ -156,6 +157,7 @@ class BendaharaController extends Controller
                 'cicilan' => $tunggakanCicilan->count(),
                 'total' => $tunggakanSimpanan->count() + $tunggakanCicilan->count(),
             ],
+            'total_nominal' => (float) $tunggakanCicilan->sum(fn ($row) => $row['cicilan']['nominal']),
             'data' => [
                 'simpanan_wajib' => $tunggakanSimpanan,
                 'cicilan' => $tunggakanCicilan,
