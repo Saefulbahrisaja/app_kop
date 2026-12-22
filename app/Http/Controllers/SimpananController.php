@@ -12,7 +12,7 @@ use App\Services\SimpananAutoService;
 
 class SimpananController extends Controller
 {
-    /** Generate rolling 12-month mandatory savings periods for active members. */
+    /** Generate mandatory savings for the current month and next 12 months. */
     public function generateWajibPeriods(SimpananAutoService $service)
     {
         $created = 0;
@@ -27,10 +27,10 @@ class SimpananController extends Controller
             });
 
         return response()->json([
-            'message' => 'Periode simpanan wajib untuk 12 bulan ke depan telah dipastikan tersedia.',
+            'message' => 'Periode simpanan wajib bulan ini dan 12 bulan ke depan telah dipastikan tersedia.',
             'created' => $created,
             'from' => now()->startOfMonth()->toDateString(),
-            'through' => now()->startOfMonth()->addMonths(11)->toDateString(),
+            'through' => now()->startOfMonth()->addMonths(12)->toDateString(),
         ]);
     }
 
