@@ -90,6 +90,8 @@ Route::middleware('auth:sanctum')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::middleware('role:BENDAHARA')->group(function () {
+        Route::post('/bendahara/simpanan-wajib/manual', [SimpananController::class, 'storeManualWajib']);
+        Route::post('/bendahara/pinjaman/cicilan/manual', [CicilanController::class, 'storeManualPayment']);
         
         // Short aliases for the Android bendahara client.
         Route::get('/bendahara/laporan/anggota', [LaporanAnggotaController::class, 'data']);

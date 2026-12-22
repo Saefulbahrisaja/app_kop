@@ -22,6 +22,77 @@ use App\Models\ModelUser;
 
 class CicilanController extends Controller
 {
+    /** Record an installment payment received directly by the treasurer. */
+    public function storeManualPayment(Request $request)
+    {
+        $data = $request->validate([
+            'installment_id' => 'required|integer|exists:cicilan,id',
+            'paid_at' => 'nullable|date',
+            'note' => 'nullable|string|max:500',
+        ]);
+
+        $paidAt = isset($data['paid_at']) ? Carbon::parse($data['paid_at']) : now();
+
+        $payment = DB::transaction(function () use ($data, $paidAt) {
+            $installment = ModelCicilan::with('loan')
+                ->whereKey($data['installment_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $loan = ModelPinjaman::whereKey($installment->loan_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (!$loan->approved_at || !in_array($loan->status, ['APPROVED', 'LUNAS'], true)) {
+                abort(422, 'Cicilan hanya dapat dicatat untuk pinjaman yang sudah disetujui.');
+            }
+
+            if ($installment->paid_at) {
+                abort(422, 'Cicilan ini sudah tercatat lunas.');
+            }
+
+            $exists = ModelPayment::where('installment_id', $installment->id)
+                ->whereIn('status', ['PENDING', 'APPROVED'])
+                ->exists();
+            if ($exists) {
+                abort(422, 'Cicilan ini sudah memiliki pembayaran yang sedang atau telah diproses.');
+            }
+
+            $installment->update(['paid_at' => $paidAt->toDateString()]);
+
+            $payment = ModelPayment::create([
+                'loan_id' => $loan->id,
+                'installment_id' => $installment->id,
+                'user_id' => $loan->user_id,
+                'amount' => $installment->amount,
+                'status' => 'APPROVED',
+                'note' => trim('Dicatat manual oleh bendahara.' . (empty($data['note']) ? '' : ' ' . $data['note'])),
+                'approved_at' => $paidAt,
+            ]);
+
+            if (!$loan->installments()->whereNull('paid_at')->exists()) {
+                $loan->update(['status' => 'LUNAS']);
+            }
+
+            return $payment->load('user:id,full_name,no_anggota', 'installment');
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pembayaran cicilan berhasil dicatat.',
+            'data' => [
+                'payment_id' => $payment->id,
+                'installment_id' => $payment->installment_id,
+                'loan_id' => $payment->loan_id,
+                'user_id' => $payment->user_id,
+                'anggota' => $payment->user?->full_name,
+                'amount' => (float) $payment->amount,
+                'status' => $payment->status,
+                'paid_at' => Carbon::parse($payment->approved_at)->toDateTimeString(),
+            ],
+        ], 201);
+    }
+
     
     // ✅ Melihat semua cicilan untuk pinjaman tertentu
     public function index(Request $r, $loanId)
