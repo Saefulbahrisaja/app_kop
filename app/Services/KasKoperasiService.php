@@ -219,7 +219,7 @@ class KasKoperasiService
             ->whereNotNull('approved_at')
             ->whereDate('approved_at', '>=', $start->toDateString())
             ->whereDate('approved_at', '<=', $end->toDateString())
-            ->groupBy('periode');
+            ->groupByRaw("DATE_FORMAT(approved_at,'%Y-%m')");
 
         return DB::query()
             ->fromSub(
