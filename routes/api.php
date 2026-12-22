@@ -93,6 +93,7 @@ Route::middleware('auth:sanctum')->group(function () {
     */
     Route::middleware('role:BENDAHARA')->group(function () {
         Route::get('/loans/{loan}/installments', [CicilanController::class, 'index']);
+        Route::get('/bendahara/loans/{loan}/installments', [CicilanController::class, 'installmentsForTreasurer']);
         Route::post('/bendahara/simpanan-wajib/manual', [SimpananController::class, 'storeManualWajib']);
         Route::post('/bendahara/pinjaman/cicilan/manual', [CicilanController::class, 'storeManualPayment']);
         

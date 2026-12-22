@@ -110,6 +110,28 @@ class CicilanController extends Controller
         ]);
     }
 
+    /** List installments for a loan so the treasurer can record a manual payment. */
+    public function installmentsForTreasurer($loanId)
+    {
+        $loan = ModelPinjaman::findOrFail($loanId);
+
+        $installments = $loan->installments()
+            ->orderBy('due_date')
+            ->orderBy('id')
+            ->get()
+            ->values()
+            ->map(function ($installment, $index) {
+                return [
+                    'id' => $installment->id,
+                    'installment_number' => $index + 1,
+                    'amount' => (float) $installment->amount,
+                    'is_paid' => $installment->paid_at !== null,
+                ];
+            });
+
+        return response()->json(['installments' => $installments]);
+    }
+
     // ✅ Melihat semua permintaan pembayaran (user / bendahara)
    public function listPayments(Request $r)
 {
