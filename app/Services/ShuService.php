@@ -5,6 +5,26 @@ use Illuminate\Support\Facades\DB;
 
 class ShuService
 {
+    /** Current organization-wide SHU balance: approved member SHU minus expenses. */
+    public function ringkasan(): array
+    {
+        $pendapatan = (float) DB::table('pendapatan')
+            ->where('status', 'APPROVED')
+            ->where('type', 'SHU')
+            ->whereNotNull('approved_at')
+            ->sum('amount');
+
+        $pengeluaran = (float) DB::table('expense')
+            ->whereNotNull('approved_at')
+            ->sum('amount');
+
+        return [
+            'pendapatan_shu' => $pendapatan,
+            'pengeluaran' => $pengeluaran,
+            'sisa_shu' => $pendapatan - $pengeluaran,
+        ];
+    }
+
     public function pendapatan($from, $to): array
     {
         // Cicilan adalah pengembalian pokok, bukan pendapatan jasa.

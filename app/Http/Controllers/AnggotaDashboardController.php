@@ -7,6 +7,7 @@ use App\Services\KasKoperasiService;
 use App\Services\SimpananService;
 use App\Services\PiutangService;
 use App\Services\StatusSaldoService;
+use App\Services\ShuService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -17,7 +18,8 @@ class AnggotaDashboardController extends Controller
         KasKoperasiService $kas,
         SimpananService $simpanan,
         PiutangService $piutang,
-        StatusSaldoService $statusSaldoService
+        StatusSaldoService $statusSaldoService,
+        ShuService $shuService
     )
     {
         $user = $request->user();
@@ -26,6 +28,7 @@ class AnggotaDashboardController extends Controller
         $simpananData = $simpanan->summary();
         $piutangData = $piutang->summary();
         $statusSaldo = $statusSaldoService->hitung($kasAkuntansi['saldo_bersih'], $piutangData['sisa_piutang']);
+        $shuData = $shuService->ringkasan();
         $latestLoan = ModelPinjaman::where('user_id', $user->id)
             ->latest('created_at')
             ->first();
@@ -55,6 +58,8 @@ class AnggotaDashboardController extends Controller
                 'terakhir' => $ratTerakhir,
                 'berikutnya' => $ratBerikutnya,
             ],
+            'shu' => $shuData,
+            'sisa_shu' => $shuData['sisa_shu'],
             // Retain the existing dashboard summary fields consumed by clients.
             'simpanan' => [
                 'pokok' => (float) ($simpananData['pokok'] ?? 0),
@@ -81,6 +86,7 @@ class AnggotaDashboardController extends Controller
                 'pengeluaran' => $kasAkuntansi['pengeluaran'],
                 'penarikan' => $kasAkuntansi['withdrawal'],
                 'saldo_bersih' => $kasAkuntansi['saldo_bersih'],
+                'sisa_shu' => $shuData['sisa_shu'],
             ],
             'status_saldo' => $statusSaldo,
         ]);
