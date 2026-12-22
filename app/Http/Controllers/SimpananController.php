@@ -12,6 +12,65 @@ use App\Services\SimpananAutoService;
 
 class SimpananController extends Controller
 {
+    /** Record a mandatory saving deposit received directly by the treasurer. */
+    public function storeManualWajib(Request $request)
+    {
+        $data = $request->validate([
+            'user_id' => 'required|integer|exists:user,id',
+            'period' => 'required|date_format:Y-m',
+            'amount' => 'required|integer|min:1',
+            'paid_at' => 'nullable|date',
+            'note' => 'nullable|string|max:500',
+        ]);
+
+        $paidAt = isset($data['paid_at']) ? Carbon::parse($data['paid_at']) : now();
+        $period = Carbon::createFromFormat('Y-m', $data['period'])->startOfMonth();
+
+        $saving = DB::transaction(function () use ($data, $paidAt, $period) {
+            ModelUser::whereKey($data['user_id'])->lockForUpdate()->firstOrFail();
+
+            $saving = ModelSimpanan::where('user_id', $data['user_id'])
+                ->where('type', 'wajib')
+                ->whereDate('period', $period->toDateString())
+                ->lockForUpdate()
+                ->first();
+
+            if ($saving && $saving->paid_at) {
+                abort(422, 'Setoran wajib untuk periode ini sudah tercatat.');
+            }
+
+            if (!$saving) {
+                $saving = new ModelSimpanan([
+                    'user_id' => $data['user_id'],
+                    'type' => 'wajib',
+                    'period' => $period->toDateString(),
+                ]);
+            }
+
+            $saving->fill([
+                'amount' => $data['amount'],
+                'paid_at' => $paidAt,
+                'approved_at' => $paidAt,
+            ])->save();
+
+            return $saving->fresh('user:id,full_name,no_anggota');
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Setoran wajib berhasil dicatat.',
+            'data' => [
+                'simpanan_id' => $saving->id,
+                'user_id' => $saving->user_id,
+                'anggota' => $saving->user?->full_name,
+                'type' => $saving->type,
+                'period' => Carbon::parse($saving->period)->format('Y-m'),
+                'amount' => (float) $saving->amount,
+                'paid_at' => Carbon::parse($saving->paid_at)->toDateTimeString(),
+            ],
+        ], 201);
+    }
+
     /** Generate mandatory savings for the target calendar year. */
     public function generateWajibPeriods(SimpananAutoService $service)
     {
