@@ -66,7 +66,10 @@ Route::middleware('auth:sanctum')->group(function () {
                     ->sum('amount'),
                 'total_loans'   => $r->user()->loans()
                     ->where('status', 'APPROVED')
+                    ->whereNotNull('approved_at')
+                    ->whereYear('approved_at', now()->year)
                     ->sum('amount'),
+                'tahun' => now()->year,
             ]);
         });
 

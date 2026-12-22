@@ -8,12 +8,16 @@ class PiutangService
 {
     private function approvedLoanBalances()
     {
+        $year = now()->year;
         return DB::table('pinjaman')
             ->leftJoin('cicilan', 'cicilan.loan_id', '=', 'pinjaman.id')
             ->whereNotNull('pinjaman.approved_at')
-            ->select(
-                'pinjaman.id', 'pinjaman.user_id', 'pinjaman.loan_type', 'pinjaman.amount',
-                DB::raw('SUM(CASE WHEN cicilan.paid_at IS NOT NULL THEN cicilan.amount ELSE 0 END) as paid_amount')
+            ->whereYear('pinjaman.approved_at', $year)
+            ->whereDate('pinjaman.approved_at', '<=', today())
+            ->select('pinjaman.id', 'pinjaman.user_id', 'pinjaman.loan_type', 'pinjaman.amount')
+            ->selectRaw(
+                'SUM(CASE WHEN cicilan.paid_at IS NOT NULL AND YEAR(cicilan.paid_at) = ? AND DATE(cicilan.paid_at) <= ? THEN cicilan.amount ELSE 0 END) as paid_amount',
+                [$year, today()->toDateString()]
             )
             ->groupBy('pinjaman.id', 'pinjaman.user_id', 'pinjaman.loan_type', 'pinjaman.amount')
             ->get();
@@ -27,6 +31,7 @@ class PiutangService
         $sisaPiutang = round((float) $loans->sum(fn ($loan) => max(0, (float) $loan->amount - (float) $loan->paid_amount)), 2);
 
         return [
+            'tahun' => now()->year,
             'total_pinjaman' => $totalPinjaman,
             'total_terbayar' => $totalCicilan,
             'sisa_piutang'   => $sisaPiutang,
@@ -35,34 +40,28 @@ class PiutangService
 
     public function grafikSisaPiutangBulanan($bulan = 12)
     {
-        $monthCount = max(1, (int) $bulan);
-        $start = Carbon::now()->subMonths($monthCount - 1)->startOfMonth();
-        $end = Carbon::now()->endOfMonth();
-        $loans = DB::table('pinjaman')->whereNotNull('approved_at')->get(['id', 'amount', 'approved_at']);
+        $monthCount = 12;
+        $start = Carbon::now()->startOfYear();
+        $end = Carbon::now()->endOfYear();
+        $loans = DB::table('pinjaman')->whereNotNull('approved_at')
+            ->whereYear('approved_at', $start->year)->whereDate('approved_at', '<=', today())
+            ->get(['id', 'amount', 'approved_at']);
         $loanIds = $loans->pluck('id');
         $paidByLoan = $loanIds->isEmpty() ? collect() : DB::table('cicilan')
             ->whereIn('loan_id', $loanIds)->whereNotNull('paid_at')
+            ->whereYear('paid_at', $start->year)->whereDate('paid_at', '<=', today())
             ->get(['loan_id', 'amount', 'paid_at'])->groupBy('loan_id');
 
         $balances = [];
         $principal = 0.0;
-        foreach ($loans as $loan) {
-            $approval = Carbon::parse($loan->approved_at);
-            $payments = $paidByLoan->get($loan->id, collect());
-            if ($approval->lt($start)) {
-                $paidBefore = $payments->filter(fn ($payment) => Carbon::parse($payment->paid_at)->lt($start))->sum('amount');
-                $balances[$loan->id] = max(0, (float) $loan->amount - (float) $paidBefore);
-                $principal += (float) $loan->amount;
-            } else {
-                $balances[$loan->id] = 0.0;
-            }
-        }
+        foreach ($loans as $loan) $balances[$loan->id] = 0.0;
 
         $result = [];
         for ($offset = 0; $offset < $monthCount; $offset++) {
             $periodStart = $start->copy()->addMonthsNoOverflow($offset)->startOfMonth();
             if ($periodStart->gt($end)) break;
-            $periodEnd = $periodStart->copy()->endOfMonth();
+            $periodEnd = $periodStart->copy()->endOfMonth()->min(now());
+            if ($periodEnd->lt($periodStart)) $periodEnd = $periodStart->copy()->endOfMonth();
 
             foreach ($loans as $loan) {
                 $approval = Carbon::parse($loan->approved_at);
@@ -117,7 +116,8 @@ class PiutangService
 public function proyeksiPiutangByDueDate($bulanKeDepan = 6)
 {
     $start = Carbon::now()->startOfMonth();
-    $end   = Carbon::now()->addMonths($bulanKeDepan)->endOfMonth();
+    $end   = Carbon::now()->endOfYear();
+    $monthCount = $end->month - $start->month + 1;
 
     $data = DB::table('cicilan')
         ->join('pinjaman', 'pinjaman.id', '=', 'cicilan.loan_id')
@@ -127,6 +127,8 @@ public function proyeksiPiutangByDueDate($bulanKeDepan = 6)
         ")
         ->whereNull('cicilan.paid_at')
         ->whereNotNull('pinjaman.approved_at')
+        ->whereYear('pinjaman.approved_at', now()->year)
+        ->whereDate('pinjaman.approved_at', '<=', today())
         ->whereDate('cicilan.due_date', '>=', $start->toDateString())
         ->whereDate('cicilan.due_date', '<=', $end->toDateString())
         ->groupBy('periode')
@@ -135,7 +137,7 @@ public function proyeksiPiutangByDueDate($bulanKeDepan = 6)
 
     // Pastikan semua bulan muncul (walau nol)
     $result = [];
-    for ($i = 0; $i <= $bulanKeDepan; $i++) {
+    for ($i = 0; $i < $monthCount; $i++) {
         $periode = $start->copy()->addMonths($i)->format('Y-m');
 
         $row = $data->firstWhere('periode', $periode);
