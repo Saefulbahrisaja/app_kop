@@ -9,7 +9,7 @@ return new class extends Migration {
     {
         Schema::create('user', function (Blueprint $table) {
             $table->id();
-            $table->string('username')->unique();
+            $table->string('username')->nullable()->unique();
             $table->string('password');
             $table->string('full_name')->nullable();
 
@@ -19,7 +19,7 @@ return new class extends Migration {
             $table->string('agama')->nullable();
             $table->date('tanggal_gabung')->nullable();
             $table->string('no_hp')->nullable();
-            $table->string('email')->unique()->nullable();
+            $table->string('email')->nullable()->unique();
             $table->string('no_anggota')->unique()->nullable();
 
             // ✅ Tambahan role (default MEMBER)

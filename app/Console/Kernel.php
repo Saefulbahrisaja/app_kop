@@ -18,6 +18,11 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->runInBackground()
             ->appendOutputTo(storage_path('logs/cleanup-proofs.log'));
+
+        // Menjamin tagihan wajib anggota aktif ada untuk tahun kalender berjalan.
+        $schedule->command('app:ensure-wajib-savings')
+            ->dailyAt('00:10')
+            ->withoutOverlapping();
     }
 
     /**

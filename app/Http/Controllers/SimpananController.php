@@ -7,16 +7,39 @@ use App\Models\ModelSimpanan;
 use App\Models\Modeljenissimpanan as SavingType;
 use App\Models\Modeltariksimpanan as SavingWithdrawal;
 use Illuminate\Support\Facades\DB;
+use App\Models\ModelUser;
+use App\Services\SimpananAutoService;
 
 class SimpananController extends Controller
 {
+    /** Generate rolling 12-month mandatory savings periods for active members. */
+    public function generateWajibPeriods(SimpananAutoService $service)
+    {
+        $created = 0;
+        ModelUser::where('role', 'MEMBER')
+            ->where('status', 'active')
+            ->select('id')
+            ->orderBy('id')
+            ->chunkById(200, function ($users) use ($service, &$created) {
+                foreach ($users as $user) {
+                    $created += $service->ensureWajibPeriods((int) $user->id);
+                }
+            });
+
+        return response()->json([
+            'message' => 'Periode simpanan wajib untuk 12 bulan ke depan telah dipastikan tersedia.',
+            'created' => $created,
+            'from' => now()->startOfMonth()->toDateString(),
+            'through' => now()->startOfMonth()->addMonths(11)->toDateString(),
+        ]);
+    }
+
     /**
      * LIST SIMPANAN YANG MUNCUL DI APLIKASI
      */
     public function index(Request $r)
 {
     $user = $r->user();
-
     $simpanan = $user->savings()
         ->whereNotNull('paid_at')              // ✅ sudah dibayar
         ->orderBy('paid_at', 'desc')
@@ -388,52 +411,50 @@ public function withdrawalRequests(Request $r)
 }
     public function withdrawalHistory(Request $r)
 {
-    $data = SavingWithdrawal::where('user_id',$r->user()->id)
+    $now = now();
+
+    $data = SavingWithdrawal::where('user_id', $r->user()->id)
+        ->whereYear('created_at', $now->year)
+        ->whereMonth('created_at', $now->month)
         ->latest()
         ->get()
-        ->map(function($w){
-
+        ->map(function ($w) {
             return [
+                'id' => $w->id,
+                'type' => strtoupper($w->type),
+                'amount' => (float) $w->amount,
+                'status' => $w->status,
 
-                'id'=>$w->id,
-
-                'type'=>strtoupper($w->type),
-
-                'amount'=>(float)$w->amount,
-
-                'status'=>$w->status,
-
-                'status_text'=>match($w->status){
-                      'PENDING'              => 'Menunggu Bendahara',
-                      'APPROVED_BENDAHARA'   => 'Menunggu Ketua',
-                      'APPROVED_KETUA'       => 'Menunggu Pencairan',
-                      'PAID'                 => 'Dana Dicairkan',
-                      'REJECTED'             => 'Ditolak',
-                     default=>$w->status
+                'status_text' => match ($w->status) {
+                    'PENDING' => 'Menunggu Bendahara',
+                    'APPROVED_BENDAHARA' => 'Menunggu Ketua',
+                    'APPROVED_KETUA' => 'Menunggu Pencairan',
+                    'PAID' => 'Dana Dicairkan',
+                    'REJECTED' => 'Ditolak',
+                    default => $w->status,
                 },
 
-                'status_color'=>match($w->status){
-                    'PENDING'=>'#F59E0B',
-                    'APPROVED_BENDAHARA'=>'#F59E0B',
-                    'APPROVED_KETUA'=>'#F59E0B',
-                    'PAID'=>'#10B981',
-                    'REJECTED'=>'#EF4444',
-                    default=>'#64748B'
+                'status_color' => match ($w->status) {
+                    'PENDING' => '#F59E0B',
+                    'APPROVED_BENDAHARA' => '#F59E0B',
+                    'APPROVED_KETUA' => '#F59E0B',
+                    'PAID' => '#10B981',
+                    'REJECTED' => '#EF4444',
+                    default => '#64748B',
                 },
 
-                'created_at'=>$w->created_at->format('d M Y H:i'),
+                'created_at' => $w->created_at->format('d M Y H:i'),
 
-                'approved_at'=>$w->updated_at
+                'approved_at' => $w->updated_at
                     ? $w->updated_at->format('d M Y H:i')
                     : null,
             ];
-
         });
 
     return response()->json([
-        'success'=>true,
-        'total'=>$data->count(),
-        'data'=>$data
+        'success' => true,
+        'total' => $data->count(),
+        'data' => $data,
     ]);
 }
     

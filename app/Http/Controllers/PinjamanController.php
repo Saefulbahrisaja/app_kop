@@ -52,11 +52,11 @@ class PinjamanController extends Controller
 
         // Filter berdasarkan role
         if ($user->role === 'BENDAHARA') {
-            $query->where('status', 'PENDING','APPROVED');
+            $query->whereIn('status', ['PENDING', 'APPROVED_BENDAHARA']);
         }
 
         if ($user->role === 'KETUA') {
-            $query->where('status', 'APPROVED_BENDAHARA','APPROVED');
+            $query->whereIn('status', ['APPROVED_BENDAHARA', 'APPROVED']);
         }
 
         // Filter opsional

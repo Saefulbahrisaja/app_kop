@@ -682,7 +682,6 @@ public function TagihanUser(
         ->whereNull('paid_at')
         ->orderBy('due_date')
         ->get();
-    $status = $ps->getBySimpanan($userId, $manasuka->id) ?? 'UNPAID';
     $today = Carbon::today();
 
     foreach ($cicilan as $c) {
