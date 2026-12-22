@@ -99,6 +99,8 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/reject-by-proof',  [CicilanController::class, 'rejectByProof']);
             Route::post('/{payment}/reject', [CicilanController::class, 'rejectPayment']);
         });
+        Route::post('/pendapatan/{id}/approve', [PendapatanController::class, 'approve']);
+        Route::post('/pendapatan/{id}/reject', [PendapatanController::class, 'reject']);
         // ===== VERIFIKASI PENARIKAN =====
         Route::prefix('withdrawals')->group(function () {
             Route::post(

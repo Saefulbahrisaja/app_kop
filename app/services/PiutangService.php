@@ -6,77 +6,83 @@ use Carbon\Carbon;
 
 class PiutangService
 {
+    private function approvedLoanBalances()
+    {
+        return DB::table('pinjaman')
+            ->leftJoin('cicilan', 'cicilan.loan_id', '=', 'pinjaman.id')
+            ->whereNotNull('pinjaman.approved_at')
+            ->select(
+                'pinjaman.id', 'pinjaman.user_id', 'pinjaman.loan_type', 'pinjaman.amount',
+                DB::raw('SUM(CASE WHEN cicilan.paid_at IS NOT NULL THEN cicilan.amount ELSE 0 END) as paid_amount')
+            )
+            ->groupBy('pinjaman.id', 'pinjaman.user_id', 'pinjaman.loan_type', 'pinjaman.amount')
+            ->get();
+    }
+
     public function summary()
     {
-        $totalPinjaman = DB::table('pinjaman')
-            ->whereNotNull('approved_at')
-            ->sum('amount');
-
-        $totalCicilan = DB::table('cicilan')
-            ->whereNotNull('paid_at')
-            ->sum('amount');
+        $loans = $this->approvedLoanBalances();
+        $totalPinjaman = (float) $loans->sum(fn ($loan) => (float) $loan->amount);
+        $totalCicilan = (float) $loans->sum(fn ($loan) => (float) $loan->paid_amount);
+        $sisaPiutang = (float) $loans->sum(fn ($loan) => max(0, (float) $loan->amount - (float) $loan->paid_amount));
 
         return [
             'total_pinjaman' => (float) $totalPinjaman,
             'total_terbayar' => (float) $totalCicilan,
-            'sisa_piutang'   => (float) ($totalPinjaman - $totalCicilan),
+            'sisa_piutang'   => $sisaPiutang,
         ];
     }
 
     public function grafikSisaPiutangBulanan($bulan = 12)
     {
-        $start = Carbon::now()->subMonths($bulan)->startOfMonth();
+        $monthCount = max(1, (int) $bulan);
+        $start = Carbon::now()->subMonths($monthCount - 1)->startOfMonth();
+        $end = Carbon::now()->endOfMonth();
+        $loans = DB::table('pinjaman')->whereNotNull('approved_at')->get(['id', 'amount', 'approved_at']);
+        $loanIds = $loans->pluck('id');
+        $paidByLoan = $loanIds->isEmpty() ? collect() : DB::table('cicilan')
+            ->whereIn('loan_id', $loanIds)->whereNotNull('paid_at')
+            ->get(['loan_id', 'amount', 'paid_at'])->groupBy('loan_id');
 
-        // =========================
-        // PINJAMAN (APPROVED)
-        // =========================
-        $pinjaman = DB::table('pinjaman')
-            ->selectRaw("
-                DATE_FORMAT(approved_at, '%Y-%m') as periode,
-                SUM(amount) as total
-            ")
-            ->whereNotNull('approved_at')
-            ->whereDate('approved_at', '>=', $start)
-            ->groupBy('periode')
-            ->pluck('total', 'periode');
+        $balances = [];
+        $principal = 0.0;
+        foreach ($loans as $loan) {
+            $approval = Carbon::parse($loan->approved_at);
+            $payments = $paidByLoan->get($loan->id, collect());
+            if ($approval->lt($start)) {
+                $paidBefore = $payments->filter(fn ($payment) => Carbon::parse($payment->paid_at)->lt($start))->sum('amount');
+                $balances[$loan->id] = max(0, (float) $loan->amount - (float) $paidBefore);
+                $principal += (float) $loan->amount;
+            } else {
+                $balances[$loan->id] = 0.0;
+            }
+        }
 
-        // =========================
-        // CICILAN (PAID)
-        // =========================
-        $cicilan = DB::table('cicilan')
-            ->join('pinjaman', 'pinjaman.id', '=', 'cicilan.loan_id')
-            ->selectRaw("
-                DATE_FORMAT(cicilan.paid_at, '%Y-%m') as periode,
-                SUM(cicilan.amount) as total
-            ")
-            ->whereNotNull('cicilan.paid_at')
-            ->whereNotNull('pinjaman.approved_at')
-            ->whereDate('cicilan.paid_at', '>=', $start)
-            ->groupBy('periode')
-            ->pluck('total', 'periode');
-
-        // =========================
-        // BENTUK PERIODE & KUMULATIF
-        // =========================
-        $periode = collect($pinjaman->keys())
-            ->merge($cicilan->keys())
-            ->unique()
-            ->sort()
-            ->values();
-
-        $totalPinjaman = 0;
-        $totalCicilan  = 0;
         $result = [];
+        for ($offset = 0; $offset < $monthCount; $offset++) {
+            $periodStart = $start->copy()->addMonthsNoOverflow($offset)->startOfMonth();
+            if ($periodStart->gt($end)) break;
+            $periodEnd = $periodStart->copy()->endOfMonth();
 
-        foreach ($periode as $p) {
-            $totalPinjaman += (float) ($pinjaman[$p] ?? 0);
-            $totalCicilan  += (float) ($cicilan[$p] ?? 0);
+            foreach ($loans as $loan) {
+                $approval = Carbon::parse($loan->approved_at);
+                if ($approval->betweenIncluded($periodStart, $periodEnd)) {
+                    $balances[$loan->id] = (float) $loan->amount;
+                    $principal += (float) $loan->amount;
+                }
+                foreach ($paidByLoan->get($loan->id, collect()) as $payment) {
+                    if (Carbon::parse($payment->paid_at)->betweenIncluded($periodStart, $periodEnd)) {
+                        $balances[$loan->id] = max(0, ($balances[$loan->id] ?? 0) - (float) $payment->amount);
+                    }
+                }
+            }
 
+            $outstanding = array_sum($balances);
             $result[] = [
-                'periode' => $p,
-                'pinjaman' => $totalPinjaman,
-                'cicilan' => $totalCicilan,
-                'sisa_piutang' => $totalPinjaman - $totalCicilan,
+                'periode' => $periodStart->format('Y-m'),
+                'pinjaman' => $principal,
+                'cicilan' => max(0, $principal - $outstanding),
+                'sisa_piutang' => $outstanding,
             ];
         }
 
@@ -85,58 +91,25 @@ class PiutangService
 
     public function grafikSisaPiutangPerAnggota()
 {
-    // =========================
-    // TOTAL PINJAMAN PER ANGGOTA
-    // =========================
-    $pinjaman = DB::table('pinjaman')
-        ->join('user', 'user.id', '=', 'pinjaman.user_id')
-        ->selectRaw("
-            user.id as user_id,
-            user.full_name as nama,
-            SUM(pinjaman.amount) as total_pinjaman
-        ")
-        ->whereNotNull('pinjaman.approved_at')
-        ->groupBy('user.id', 'user.full_name')
-        ->get()
-        ->keyBy('user_id');
+    $loans = $this->approvedLoanBalances();
+    $members = DB::table('user')
+        ->whereIn('id', $loans->pluck('user_id')->unique())
+        ->get(['id', 'full_name'])
+        ->keyBy('id');
 
-    // =========================
-    // TOTAL CICILAN PER ANGGOTA
-    // =========================
-    $cicilan = DB::table('cicilan')
-        ->join('pinjaman', 'pinjaman.id', '=', 'cicilan.loan_id')
-        ->join('user', 'user.id', '=', 'pinjaman.user_id')
-        ->selectRaw("
-            user.id as user_id,
-            SUM(cicilan.amount) as total_cicilan
-        ")
-        ->whereNotNull('cicilan.paid_at')
-        ->whereNotNull('pinjaman.approved_at')
-        ->groupBy('user.id')
-        ->pluck('total_cicilan', 'user_id');
+    return $loans->groupBy('user_id')->map(function ($memberLoans, $userId) use ($members) {
+        $principal = (float) $memberLoans->sum(fn ($loan) => (float) $loan->amount);
+        $paid = (float) $memberLoans->sum(fn ($loan) => (float) $loan->paid_amount);
+        $balance = (float) $memberLoans->sum(fn ($loan) => max(0, (float) $loan->amount - (float) $loan->paid_amount));
 
-    // =========================
-    // HITUNG SISA PIUTANG
-    // =========================
-    $result = [];
-
-    foreach ($pinjaman as $userId => $p) {
-        $terbayar = (float) ($cicilan[$userId] ?? 0);
-        $sisa = (float) $p->total_pinjaman - $terbayar;
-
-        // hanya tampilkan yang masih punya piutang
-        if ($sisa > 0) {
-            $result[] = [
-                'anggota_id' => $userId,
-                'nama' => $p->nama,
-                'total_pinjaman' => (float) $p->total_pinjaman,
-                'terbayar' => $terbayar,
-                'sisa_piutang' => $sisa,
-            ];
-        }
-    }
-
-    return collect($result)
+        return [
+            'anggota_id' => $userId,
+            'nama' => $members->get($userId)?->full_name,
+            'total_pinjaman' => $principal,
+            'terbayar' => $paid,
+            'sisa_piutang' => $balance,
+        ];
+    })->filter(fn ($row) => $row['sisa_piutang'] > 0)
         ->sortByDesc('sisa_piutang')
         ->values();
 }
