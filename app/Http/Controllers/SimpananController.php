@@ -12,7 +12,7 @@ use App\Services\SimpananAutoService;
 
 class SimpananController extends Controller
 {
-    /** Generate mandatory savings for the current month and next 12 months. */
+    /** Generate mandatory savings for the target calendar year. */
     public function generateWajibPeriods(SimpananAutoService $service)
     {
         $created = 0;
@@ -27,10 +27,10 @@ class SimpananController extends Controller
             });
 
         return response()->json([
-            'message' => 'Periode simpanan wajib bulan ini dan 12 bulan ke depan telah dipastikan tersedia.',
+            'message' => 'Periode simpanan wajib Januari sampai Desember tahun target telah dipastikan tersedia.',
             'created' => $created,
-            'from' => now()->startOfMonth()->toDateString(),
-            'through' => now()->startOfMonth()->addMonths(12)->toDateString(),
+            'from' => (now()->month === 12 ? now()->addYear() : now())->startOfYear()->toDateString(),
+            'through' => (now()->month === 12 ? now()->addYear() : now())->endOfYear()->startOfMonth()->toDateString(),
         ]);
     }
 
