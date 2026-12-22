@@ -5,23 +5,28 @@ use Illuminate\Support\Facades\DB;
 
 class ShuService
 {
-    /** Current organization-wide SHU balance: approved member SHU minus expenses. */
+    /** Current calendar-year SHU balance: approved member SHU minus expenses. */
     public function ringkasan(): array
     {
-        $pendapatan = (float) DB::table('pendapatan')
+        $tahun = now()->year;
+
+        $pendapatan = round((float) DB::table('pendapatan')
             ->where('status', 'APPROVED')
             ->where('type', 'SHU')
             ->whereNotNull('approved_at')
-            ->sum('amount');
+            ->whereYear('approved_at', $tahun)
+            ->sum('amount'), 2);
 
-        $pengeluaran = (float) DB::table('expense')
+        $pengeluaran = round((float) DB::table('expense')
             ->whereNotNull('approved_at')
-            ->sum('amount');
+            ->whereYear('approved_at', $tahun)
+            ->sum('amount'), 2);
 
         return [
+            'tahun' => $tahun,
             'pendapatan_shu' => $pendapatan,
             'pengeluaran' => $pengeluaran,
-            'sisa_shu' => $pendapatan - $pengeluaran,
+            'sisa_shu' => round($pendapatan - $pengeluaran, 2),
         ];
     }
 
@@ -38,12 +43,12 @@ class ShuService
             ->sum('amount');
 
         return [
-            'shu_anggota'   => (float) $jasaPinjaman,
+            'shu_anggota'   => round((float) $jasaPinjaman, 2),
             // Keep the old response key for existing report clients.
-            'jasa_pinjaman' => (float)$jasaPinjaman,
+            'jasa_pinjaman' => round((float) $jasaPinjaman, 2),
             'administrasi'  => 0.0,
-            'total_pendapatan' => (float) $jasaPinjaman,
-            'total'         => (float) $jasaPinjaman,
+            'total_pendapatan' => round((float) $jasaPinjaman, 2),
+            'total'         => round((float) $jasaPinjaman, 2),
         ];
     }
 
@@ -55,14 +60,14 @@ class ShuService
             ->sum('amount');
 
         return [
-            'operasional' => (float)$operasional,
-            'total'       => (float)$operasional,
+            'operasional' => round((float) $operasional, 2),
+            'total'       => round((float) $operasional, 2),
         ];
     }
 
     public function hitungSHU(array $pendapatan, array $biaya): float
     {
-        return (float)($pendapatan['total'] - $biaya['total']);
+        return round((float) $pendapatan['total'] - (float) $biaya['total'], 2);
     }
 
     public function pembagian(float $shu): array
