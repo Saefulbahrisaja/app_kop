@@ -138,7 +138,7 @@ class CicilanController extends Controller
   public function bulkPayment(Request $r)
 {
     $createdCount = 0;
-    $MIN_INPUT = 1000;
+    $MIN_INPUT = 5000;
 
     $r->validate([
         'items'            => 'required|array|min:1',
@@ -205,6 +205,25 @@ class CicilanController extends Controller
                 ->first();
     
             if (!$simpanan) continue;
+
+            if ($simpanan->type !== 'manasuka') {
+                $periodYear = $simpanan->period
+                    ? Carbon::parse($simpanan->period)->year
+                    : now()->year;
+                $savingType = DB::table('jenis_simpanan')
+                    ->where('code', strtoupper($simpanan->type))
+                    ->where(fn ($q) => $q->whereNull('periode')->orWhere('periode', '<=', $periodYear))
+                    ->orderByDesc('periode')
+                    ->first();
+
+                if (!$savingType || abs((float) $item['amount'] - (float) $savingType->amount) > 0.01) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Nominal simpanan pokok/wajib harus sama dengan nominal resmi untuk periode tersebut.',
+                    ], 422);
+                }
+            }
 
             // ✅ MINIMAL KHUSUS MANASUKA
                     if ($simpanan->type === 'manasuka' && $item['amount'] < $MIN_INPUT) {
@@ -290,6 +309,12 @@ class CicilanController extends Controller
                     ->first();
 
                 if (!$loan) continue;
+
+                $existingIncome = \App\Models\ModelPendapatan::where('loan_id', $loan->id)
+                    ->where('type', 'SHU')
+                    ->whereIn('status', ['PENDING', 'APPROVED'])
+                    ->exists();
+                if ($existingIncome) continue;
 
                 $exists = ModelPayment::where('loan_id', $loan->id)
                     ->whereNull('simpanan_id')
@@ -547,6 +572,13 @@ public function rejectByProof(Request $r)
                 'rejected_at' => now(),
                 'note'        => $r->note,
             ]);
+
+            if ($p->loan_id && is_null($p->installment_id) && is_null($p->simpanan_id)) {
+                \App\Models\ModelPendapatan::where('loan_id', $p->loan_id)
+                    ->where('type', 'SHU')
+                    ->where('status', 'PENDING')
+                    ->update(['status' => 'REJECTED']);
+            }
         }
 
         DB::commit();

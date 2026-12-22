@@ -12,12 +12,17 @@ class ShuService
         $jasaPinjaman = DB::table('pendapatan')
             ->where('status', 'APPROVED')
             ->where('type', 'SHU')
-            ->whereBetween('periode', [$from, $to])
+            ->whereNotNull('approved_at')
+            ->whereDate('approved_at', '>=', $from)
+            ->whereDate('approved_at', '<=', $to)
             ->sum('amount');
 
         return [
+            'shu_anggota'   => (float) $jasaPinjaman,
+            // Keep the old response key for existing report clients.
             'jasa_pinjaman' => (float)$jasaPinjaman,
             'administrasi'  => 0.0,
+            'total_pendapatan' => (float) $jasaPinjaman,
             'total'         => (float) $jasaPinjaman,
         ];
     }
@@ -25,7 +30,8 @@ class ShuService
     public function biaya($from, $to): array
     {
         $operasional = DB::table('expense')
-            ->whereBetween('approved_at', [$from, $to])
+            ->whereDate('approved_at', '>=', $from)
+            ->whereDate('approved_at', '<=', $to)
             ->sum('amount');
 
         return [

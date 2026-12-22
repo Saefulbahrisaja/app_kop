@@ -77,6 +77,7 @@ class AnggotaDashboardController extends Controller
             'kas_akuntansi' => [
                 'saldo_kas' => $kasAkuntansi['saldo_kas'],
                 'pendapatan_shu' => $kasAkuntansi['pendapatan_shu'],
+                'pendapatan_shu_anggota' => $kasAkuntansi['pendapatan_shu_anggota'],
                 'pengeluaran' => $kasAkuntansi['pengeluaran'],
                 'penarikan' => $kasAkuntansi['withdrawal'],
                 'saldo_bersih' => $kasAkuntansi['saldo_bersih'],
