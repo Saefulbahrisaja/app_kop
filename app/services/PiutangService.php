@@ -22,13 +22,13 @@ class PiutangService
     public function summary()
     {
         $loans = $this->approvedLoanBalances();
-        $totalPinjaman = (float) $loans->sum(fn ($loan) => (float) $loan->amount);
-        $totalCicilan = (float) $loans->sum(fn ($loan) => (float) $loan->paid_amount);
-        $sisaPiutang = (float) $loans->sum(fn ($loan) => max(0, (float) $loan->amount - (float) $loan->paid_amount));
+        $totalPinjaman = round((float) $loans->sum(fn ($loan) => (float) $loan->amount), 2);
+        $totalCicilan = round((float) $loans->sum(fn ($loan) => (float) $loan->paid_amount), 2);
+        $sisaPiutang = round((float) $loans->sum(fn ($loan) => max(0, (float) $loan->amount - (float) $loan->paid_amount)), 2);
 
         return [
-            'total_pinjaman' => (float) $totalPinjaman,
-            'total_terbayar' => (float) $totalCicilan,
+            'total_pinjaman' => $totalPinjaman,
+            'total_terbayar' => $totalCicilan,
             'sisa_piutang'   => $sisaPiutang,
         ];
     }
@@ -80,9 +80,9 @@ class PiutangService
             $outstanding = array_sum($balances);
             $result[] = [
                 'periode' => $periodStart->format('Y-m'),
-                'pinjaman' => $principal,
-                'cicilan' => max(0, $principal - $outstanding),
-                'sisa_piutang' => $outstanding,
+                'pinjaman' => round($principal, 2),
+                'cicilan' => round(max(0, $principal - $outstanding), 2),
+                'sisa_piutang' => round($outstanding, 2),
             ];
         }
 
@@ -98,9 +98,9 @@ class PiutangService
         ->keyBy('id');
 
     return $loans->groupBy('user_id')->map(function ($memberLoans, $userId) use ($members) {
-        $principal = (float) $memberLoans->sum(fn ($loan) => (float) $loan->amount);
-        $paid = (float) $memberLoans->sum(fn ($loan) => (float) $loan->paid_amount);
-        $balance = (float) $memberLoans->sum(fn ($loan) => max(0, (float) $loan->amount - (float) $loan->paid_amount));
+        $principal = round((float) $memberLoans->sum(fn ($loan) => (float) $loan->amount), 2);
+        $paid = round((float) $memberLoans->sum(fn ($loan) => (float) $loan->paid_amount), 2);
+        $balance = round((float) $memberLoans->sum(fn ($loan) => max(0, (float) $loan->amount - (float) $loan->paid_amount)), 2);
 
         return [
             'anggota_id' => $userId,
@@ -142,7 +142,7 @@ public function proyeksiPiutangByDueDate($bulanKeDepan = 6)
 
         $result[] = [
             'periode' => $periode,
-            'piutang_jatuh_tempo' => (float) ($row->total ?? 0),
+            'piutang_jatuh_tempo' => round((float) ($row->total ?? 0), 2),
         ];
     }
 

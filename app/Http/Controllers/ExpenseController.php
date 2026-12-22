@@ -41,7 +41,7 @@ class ExpenseController extends Controller
     $r->validate([
         'name'        => 'required|string|max:255',
         'amount'      => 'required|numeric|min:1000',
-        'approved_at' => 'nullable|date',
+        'approved_at' => 'nullable|date|before_or_equal:today',
         'note'        => 'nullable|string|max:500'
     ]);
 
@@ -77,13 +77,14 @@ class ExpenseController extends Controller
     public function update(Request $r, $id)
     {
         $expense = ModelExpense::findOrFail($id);
-
-        $expense->update([
-            'name' => $r->name,
-            'amount' => $r->amount,
-            'approved_at' => $r->approved_at,
-            'note' => $r->note
+        $data = $r->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'amount' => 'sometimes|required|numeric|min:0.01',
+            'approved_at' => 'sometimes|required|date|before_or_equal:today',
+            'note' => 'sometimes|nullable|string|max:500',
         ]);
+
+        $expense->update($data);
 
         return response()->json([
             'success' => true,
@@ -161,6 +162,9 @@ class ExpenseController extends Controller
         )
         ->sum('amount');
 
+    $pengeluaranTahun = ModelExpense::whereYear('approved_at', now()->year)
+        ->sum('amount');
+
     $jumlah = ModelExpense::whereYear('approved_at', now()->year)
     ->whereMonth('approved_at', now()->month)
     ->count();
@@ -168,11 +172,13 @@ class ExpenseController extends Controller
 
         'success' => true,
         // Saldo kas koperasi (SEMUA DATA)
-        'saldo_kas' => (float) ($kasData['saldo'] ?? 0),
+        'saldo_kas' => round((float) ($kasData['saldo'] ?? 0), 2),
         // Hanya bulan berjalan
-        'pengeluaran_bulan_ini' => (float) $pengeluaranBulan,
+        'pengeluaran_bulan_ini' => round((float) $pengeluaranBulan, 2),
+        'pengeluaran_tahun_ini' => round((float) $pengeluaranTahun, 2),
+        'tahun' => now()->year,
         // Tidak lagi seluruh histori, tetapi bulan berjalan
-        'total_pengeluaran' => (float) $pengeluaranBulan,
+        'total_pengeluaran' => round((float) $pengeluaranBulan, 2),
         'bulan' => now()->translatedFormat('F Y'),
         'jumlah_transaksi'=>$jumlah
 
