@@ -13,6 +13,9 @@ use App\Http\Controllers\PendapatanController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\ForgotPasswordController;
 use App\Http\Controllers\AnggotaController;
+use App\Http\Controllers\AnggotaDashboardController;
+use App\Http\Controllers\RatInformasiController;
+use App\Http\Controllers\LaporanAnggotaController;
 
 /*
 |--------------------------------------------------------------------------
@@ -54,7 +57,8 @@ Route::middleware('auth:sanctum')->group(function () {
         // ===== USER =====
         Route::get('/user', fn(Request $r) => $r->user());
         Route::post('/change-password', [AuthController::class, 'changePassword']);
-        Route::get('/info/dashboard', [BendaharaController::class, 'dashboard']);
+        Route::get('/info/dashboard', [AnggotaDashboardController::class, 'show']);
+        Route::get('/info/rat', [RatInformasiController::class, 'published']);
         Route::get('/summary', function (Request $r) {
             return response()->json([
                 'total_savings' => $r->user()->savings()
@@ -86,6 +90,8 @@ Route::middleware('auth:sanctum')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::middleware('role:BENDAHARA')->group(function () {
+        Route::get('/bendahara/laporan/simpanan-anggota', [LaporanAnggotaController::class, 'data']);
+        Route::get('/bendahara/laporan/simpanan-anggota/pdf', [LaporanAnggotaController::class, 'pdf']);
         // ===== VERIFIKASI CICILAN =====
         Route::prefix('payments')->group(function () {
             Route::get('/list',              [CicilanController::class, 'listPayments']);
@@ -128,6 +134,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:BENDAHARA,KETUA')->group(function () {
 
         Route::post('/bendahara/simpanan-wajib/generate', [SimpananController::class, 'generateWajibPeriods']);
+        Route::get('/bendahara/rat', [RatInformasiController::class, 'index']);
+        Route::post('/bendahara/rat', [RatInformasiController::class, 'store']);
+        Route::put('/bendahara/rat/{id}', [RatInformasiController::class, 'update']);
 
         Route::get('/anggota', [AnggotaController::class, 'index']);
         Route::get('/anggota/{id}', [AnggotaController::class, 'show']);
