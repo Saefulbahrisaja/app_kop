@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\ModelUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 class CloudDuesController extends Controller
 {
@@ -20,11 +19,29 @@ class CloudDuesController extends Controller
             ->whereDate('period', $period)
             ->first();
 
-        return response()->json([
+        $status = match ($payment?->status) {
+            'PENDING' => 'PENDING',
+            'APPROVED' => 'PAID',
+            'REJECTED' => 'REJECTED',
+            default => 'UNPAID',
+        };
+        $tagihan = [[
+            'type' => 'CLOUD',
+            'sub_type' => 'IURAN CLOUD',
+            'ref_id' => $payment?->id,
             'period' => now()->format('Y-m'),
+            'due_date' => $period,
+            'amount' => (float) ($payment?->amount ?? $fee),
+            'editable' => false,
+            'status' => $status,
+            'late' => false,
+            'selectable' => in_array($status, ['UNPAID', 'REJECTED'], true),
+        ]];
+
+        return response()->json([
             'monthly_amount' => $fee,
-            'paid' => $payment?->status === 'APPROVED',
-            'payment' => $payment,
+            'paid' => $status === 'PAID',
+            'data' => $tagihan,
             'history' => DB::table('cloud_dues')->where('user_id', $user->id)
                 ->orderByDesc('period')->get(),
         ]);
