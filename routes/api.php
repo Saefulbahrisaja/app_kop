@@ -16,6 +16,7 @@ use App\Http\Controllers\AnggotaController;
 use App\Http\Controllers\AnggotaDashboardController;
 use App\Http\Controllers\RatInformasiController;
 use App\Http\Controllers\LaporanAnggotaController;
+use App\Http\Controllers\CloudDuesController;
 
 /*
 |--------------------------------------------------------------------------
@@ -46,6 +47,10 @@ Route::middleware('auth:sanctum')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::middleware('role:MEMBER')->group(function () {
+
+        // ===== IURAN CLOUD (MODUL TERPISAH) =====
+        Route::get('/cloud-dues', [CloudDuesController::class, 'mine']);
+        Route::post('/cloud-dues/payment', [CloudDuesController::class, 'submit']);
 
         // ===== SIMPANAN =====
         Route::prefix('savings')->group(function () {
@@ -96,6 +101,10 @@ Route::middleware('auth:sanctum')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::middleware('role:BENDAHARA')->group(function () {
+        Route::get('/bendahara/cloud-dues', [CloudDuesController::class, 'index']);
+        Route::post('/bendahara/cloud-dues/{id}/verify', [CloudDuesController::class, 'verify']);
+        Route::get('/bendahara/cloud-dues/setting', [CloudDuesController::class, 'setting']);
+        Route::put('/bendahara/cloud-dues/setting', [CloudDuesController::class, 'setting']);
         Route::get('/bendahara/loans/{loan}/installments', [CicilanController::class, 'installmentsForTreasurer']);
         Route::post('/bendahara/simpanan-wajib/manual', [SimpananController::class, 'storeManualWajib']);
         Route::post('/bendahara/pinjaman/cicilan/manual', [CicilanController::class, 'storeManualPayment']);
@@ -143,6 +152,8 @@ Route::middleware('auth:sanctum')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::middleware('role:BENDAHARA,KETUA')->group(function () {
+        Route::get('/cloud-dues/setting', [CloudDuesController::class, 'setting']);
+        Route::put('/cloud-dues/setting', [CloudDuesController::class, 'setting']);
         Route::get('/bendahara/laporan/simpanan-anggota', [LaporanAnggotaController::class, 'data']);
         Route::get('/bendahara/laporan/simpanan-anggota/pdf', [LaporanAnggotaController::class, 'pdf']);
         Route::post('/bendahara/simpanan-wajib/generate', [SimpananController::class, 'generateWajibPeriods']);

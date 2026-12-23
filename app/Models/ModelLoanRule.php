@@ -11,6 +11,8 @@ class ModelLoanRule extends Model
     protected $fillable = [
         'min_year',
         'max_year',
+        'min_month',
+        'max_month',
         'max_nominal',
         'max_tenor',
     ];

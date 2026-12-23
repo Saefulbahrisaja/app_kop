@@ -6,14 +6,14 @@ use App\Models\ModelLoanRule;
 
 class LoanLimitService
 {
-    public function getLimitByYears(int $years): array
+    public function getLimitByMonths(int $months): array
     {
-        $rule = ModelLoanRule::where('min_year', '<=', $years)
-            ->where(function ($q) use ($years) {
-                $q->whereNull('max_year')
-                  ->orWhere('max_year', '>=', $years);
+        $rule = ModelLoanRule::where('min_month', '<=', $months)
+            ->where(function ($q) use ($months) {
+                $q->whereNull('max_month')
+                  ->orWhere('max_month', '>=', $months);
             })
-            ->orderByDesc('min_year')
+            ->orderByDesc('min_month')
             ->first();
 
         if (!$rule) {
@@ -28,5 +28,11 @@ class LoanLimitService
             'max_nominal' => (int) $rule->max_nominal,
             'max_tenor'   => (int) $rule->max_tenor,
         ];
+    }
+
+    /** Backward-compatible wrapper for callers still passing completed years. */
+    public function getLimitByYears(int $years): array
+    {
+        return $this->getLimitByMonths($years * 12);
     }
 }
