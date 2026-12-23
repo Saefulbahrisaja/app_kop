@@ -78,6 +78,41 @@ class SimpananAutoService
         $start = Carbon::create($year, 1, 1)->startOfMonth();
         $end = $start->copy()->endOfYear();
 
+        // Rebase previously generated unpaid bills to the latest configured
+        // year, preserving their month. Keep paid records as historical data.
+        $oldUnpaid = ModelSimpanan::where('user_id', $userId)
+            ->where('type', 'wajib')
+            ->whereNull('paid_at')
+            ->where(function ($query) use ($start, $end) {
+                $query->where('period', '<', $start->toDateString())
+                    ->orWhere('period', '>', $end->toDateString());
+            })
+            ->orderBy('id')
+            ->get();
+
+        foreach ($oldUnpaid as $saving) {
+            $targetPeriod = $start->copy()
+                ->month(Carbon::parse($saving->period)->month)
+                ->startOfMonth();
+
+            $targetExists = ModelSimpanan::where('user_id', $userId)
+                ->where('type', 'wajib')
+                ->whereNull('paid_at')
+                ->whereDate('period', $targetPeriod->toDateString())
+                ->where('id', '!=', $saving->id)
+                ->exists();
+
+            if ($targetExists) {
+                $saving->delete();
+                continue;
+            }
+
+            $saving->update([
+                'period' => $targetPeriod->toDateString(),
+                'amount' => (float) $config->amount,
+            ]);
+        }
+
         // Regeneration synchronizes generated unpaid bills with the current
         // master amount. Paid records preserve the amount that was collected.
         ModelSimpanan::where('user_id', $userId)
