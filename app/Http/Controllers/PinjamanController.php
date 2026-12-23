@@ -13,6 +13,7 @@ use App\Models\ModelUser;
 use App\Notifications\LoanStatusChanged;
 use App\Services\KasKoperasiService;
 use App\Services\PiutangService;
+use App\Services\MembershipTenureService;
 
 class PinjamanController extends Controller
 {
@@ -117,8 +118,8 @@ class PinjamanController extends Controller
     | AJUKAN PINJAMAN
     |--------------------------------------------------------------------------
     */
-    public function store(Request $r,KasKoperasiService $kas,
-    PiutangService $piutang)
+    public function store(Request $r, KasKoperasiService $kas,
+    PiutangService $piutang, MembershipTenureService $tenure)
     {
         $r->validate([
             'amount'      => 'required|numeric|min:50000',
@@ -231,13 +232,8 @@ class PinjamanController extends Controller
 
 
         // Enforce the same tenure-based limits returned to the member app.
-        $joinedAt = $r->user()->tanggal_gabung
-            ? Carbon::parse($r->user()->tanggal_gabung)->startOfDay()
-            : null;
-        $yearsAsMember = $joinedAt && $joinedAt->lte(Carbon::today())
-            ? (int) $joinedAt->diffInYears(Carbon::today())
-            : 0;
-        $memberLimit = app(LoanLimitService::class)->getLimitByYears($yearsAsMember);
+        $monthsAsMember = $tenure->completedMonths($r->user()->tanggal_gabung);
+        $memberLimit = app(LoanLimitService::class)->getLimitByMonths($monthsAsMember);
 
         if ($memberLimit['max_nominal'] <= 0 || $memberLimit['max_tenor'] <= 0) {
             return response()->json([
@@ -250,7 +246,7 @@ class PinjamanController extends Controller
                 'error' => 'Nominal atau tenor pengajuan melebihi batas sesuai masa keanggotaan.',
                 'maks_nominal' => $memberLimit['max_nominal'],
                 'maks_tenor_bulan' => $memberLimit['max_tenor'],
-                'masa_keanggotaan_tahun' => $yearsAsMember,
+                'masa_keanggotaan_bulan' => $monthsAsMember,
             ], 422);
         }
 
@@ -337,17 +333,21 @@ class PinjamanController extends Controller
     | LIMIT PINJAMAN
     |--------------------------------------------------------------------------
     */
-    public function loanLimit(Request $r, LoanLimitService $service)
+    public function loanLimit(
+        Request $r,
+        LoanLimitService $service,
+        MembershipTenureService $tenure
+    )
     {
         $user = $r->user();
 
-        $yearsAsMember = Carbon::parse($user->tanggal_gabung)
-            ->diffInYears(now());
+        $monthsAsMember = $tenure->completedMonths($user->tanggal_gabung);
 
-        $limit = $service->getLimitByYears($yearsAsMember);
+        $limit = $service->getLimitByMonths($monthsAsMember);
 
         return response()->json([
-            'years_as_member' => $yearsAsMember,
+            'months_as_member' => $monthsAsMember,
+            'years_as_member' => intdiv($monthsAsMember, 12),
             'max_amount'      => $limit['max_nominal'],
             'max_months'      => $limit['max_tenor'],
         ]);
