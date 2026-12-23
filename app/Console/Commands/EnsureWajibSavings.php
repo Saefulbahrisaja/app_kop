@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 class EnsureWajibSavings extends Command
 {
     protected $signature = 'app:ensure-wajib-savings';
-    protected $description = 'Buat tagihan simpanan wajib untuk tahun berjalan bagi seluruh anggota aktif';
+    protected $description = 'Buat tagihan simpanan wajib sesuai periode yang dikonfigurasi bagi anggota aktif';
     public function handle(SimpananAutoService $service): int
     {
         $created = 0;
@@ -24,7 +24,7 @@ class EnsureWajibSavings extends Command
                 }
             });
 
-        $this->info("{$created} tagihan simpanan wajib dibuat untuk Januari sampai Desember tahun target.");
+        $this->info("{$created} tagihan simpanan wajib dibuat sesuai periode konfigurasi sampai tahun berjalan.");
 
         return self::SUCCESS;
     }
