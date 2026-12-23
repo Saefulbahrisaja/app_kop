@@ -36,6 +36,10 @@ Route::post('/reset-password',  [ForgotPasswordController::class, 'reset']);
 */
 Route::middleware('auth:sanctum')->group(function () {
 
+    // Anggota hanya dapat membaca cicilan pinjamannya sendiri; bendahara
+    // dapat membaca semua pinjaman (otorisasi diterapkan di controller).
+    Route::get('/loans/{loan}/installments', [CicilanController::class, 'index']);
+
     /*
     |--------------------------------------------------------------------------
     | MEMBER
@@ -92,7 +96,6 @@ Route::middleware('auth:sanctum')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::middleware('role:BENDAHARA')->group(function () {
-        Route::get('/loans/{loan}/installments', [CicilanController::class, 'index']);
         Route::get('/bendahara/loans/{loan}/installments', [CicilanController::class, 'installmentsForTreasurer']);
         Route::post('/bendahara/simpanan-wajib/manual', [SimpananController::class, 'storeManualWajib']);
         Route::post('/bendahara/pinjaman/cicilan/manual', [CicilanController::class, 'storeManualPayment']);
@@ -133,8 +136,6 @@ Route::middleware('auth:sanctum')->group(function () {
         // ===== DATA ANGGOTA =====
         Route::get('/bendahara/anggota/{id}', [BendaharaController::class, 'detailAnggota']);
     });
-
-
 
     /*
     |--------------------------------------------------------------------------
