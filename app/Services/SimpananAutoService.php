@@ -60,56 +60,56 @@ class SimpananAutoService
     public function ensureWajibPeriods(int $userId): int
     {
         $created = 0;
-        $currentYear = (int) now()->year;
-
-        // Each WAJIB master row defines the amount and year it applies to.
-        // Do not create future-year bills before that year begins.
-        $configs = DB::table('jenis_simpanan')
+        // The newest WAJIB period in the master table is the active generation
+        // period. Older rows remain as historical configurations.
+        $config = DB::table('jenis_simpanan')
             ->where('code', 'WAJIB')
             ->where('mandatory', 1)
             ->whereNotNull('periode')
-            ->where('periode', '<=', $currentYear)
-            ->orderBy('periode')
-            ->get(['periode', 'amount']);
+            ->orderByDesc('periode')
+            ->orderByDesc('id')
+            ->first(['periode', 'amount']);
 
-        foreach ($configs as $config) {
-            $year = (int) $config->periode;
-            $start = Carbon::create($year, 1, 1)->startOfMonth();
-            $end = $start->copy()->endOfYear();
+        if (!$config) {
+            return 0;
+        }
 
-            // Regeneration synchronizes generated unpaid bills with the current
-            // master amount. Paid records preserve the amount that was collected.
-            ModelSimpanan::where('user_id', $userId)
-                ->where('type', 'wajib')
-                ->whereNull('paid_at')
-                ->whereBetween('period', [$start->toDateString(), $end->toDateString()])
-                ->update(['amount' => (float) $config->amount]);
+        $year = (int) $config->periode;
+        $start = Carbon::create($year, 1, 1)->startOfMonth();
+        $end = $start->copy()->endOfYear();
 
-            $existing = ModelSimpanan::where('user_id', $userId)
-                ->where('type', 'wajib')
-                ->whereBetween('period', [$start->toDateString(), $end->toDateString()])
-                ->pluck('period')
-                ->map(fn ($period) => Carbon::parse($period)->startOfMonth()->format('Y-m'))
-                ->all();
-            $existing = array_fill_keys($existing, true);
+        // Regeneration synchronizes generated unpaid bills with the current
+        // master amount. Paid records preserve the amount that was collected.
+        ModelSimpanan::where('user_id', $userId)
+            ->where('type', 'wajib')
+            ->whereNull('paid_at')
+            ->whereBetween('period', [$start->toDateString(), $end->toDateString()])
+            ->update(['amount' => (float) $config->amount]);
 
-            for ($offset = 0; $offset < 12; $offset++) {
-                $period = $start->copy()->addMonthsNoOverflow($offset)->startOfMonth();
-                if (isset($existing[$period->format('Y-m')])) {
-                    continue;
-                }
+        $existing = ModelSimpanan::where('user_id', $userId)
+            ->where('type', 'wajib')
+            ->whereBetween('period', [$start->toDateString(), $end->toDateString()])
+            ->pluck('period')
+            ->map(fn ($period) => Carbon::parse($period)->startOfMonth()->format('Y-m'))
+            ->all();
+        $existing = array_fill_keys($existing, true);
 
-                // Skip a concurrent duplicate if another request generated this month first.
-                $created += ModelSimpanan::insertOrIgnore([
-                    'user_id' => $userId,
-                    'type' => 'wajib',
-                    'amount' => (float) $config->amount,
-                    'period' => $period->toDateString(),
-                    'paid_at' => null,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+        for ($offset = 0; $offset < 12; $offset++) {
+            $period = $start->copy()->addMonthsNoOverflow($offset)->startOfMonth();
+            if (isset($existing[$period->format('Y-m')])) {
+                continue;
             }
+
+            // Skip a concurrent duplicate if another request generated this month first.
+            $created += ModelSimpanan::insertOrIgnore([
+                'user_id' => $userId,
+                'type' => 'wajib',
+                'amount' => (float) $config->amount,
+                'period' => $period->toDateString(),
+                'paid_at' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
         }
 
         return $created;
